@@ -265,3 +265,9 @@ body:not([data-route=fiche]) .cab-hit{display:none}
 body:not([data-route=jour]) .bub-hit,body:not([data-route=jour]) .av-hit{display:none}
 .av-hit{position:fixed;z-index:3;display:block;background:transparent;border:0;padding:0;margin:0;-webkit-tap-highlight-color:transparent;cursor:pointer}
 .bub-hit:active{background:rgba(255,215,140,.15)}
+/* v2.0 : journal du bureau */
+textarea.journal{width:100%;box-sizing:border-box;min-height:120px;resize:vertical;font:inherit;font-size:16px;line-height:1.4;color:var(--ink);background:#120c18;border:2px solid #4a3426;padding:8px}
+details.jpage{border-bottom:1px dashed #4a3426;padding:6px 0}
+details.jpage summary{cursor:pointer;list-style:none}
+details.jpage .d{color:var(--accent);margin-right:6px}
+details.jpage .jtext{white-space:pre-wrap;margin-top:6px;line-height:1.4}

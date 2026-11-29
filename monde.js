@@ -264,4 +264,16 @@ function cabinInterior(canvas, items, mood){
     px(ctx, bx + 19, by - 16, bw - 24, 1, dim('#d9505a'));
     px(ctx, bx + 5, by - 6, 2, 6, '#3a2210'); px(ctx, bx + bw - 7, by - 6, 2, 6, '#3a2210');          // pieds
   }
+  if (items.bureau){   // bureau entre la fenêtre et la porte : plateau, pieds, chaise, livre ouvert, plume, bougie
+    const x0 = 97, top = fy - 2;
+    px(ctx, x0 + 2, top - 14, 2, 14, '#4a2c16'); px(ctx, x0 + 22, top - 14, 2, 14, '#4a2c16');          // pieds
+    px(ctx, x0 + 4, top - 8, 18, 2, '#5a3418');                                                      // traverse
+    px(ctx, x0, top - 17, 26, 3, '#8a5630'); px(ctx, x0, top - 17, 26, 1, '#b07a44');                // plateau
+    px(ctx, x0 + 4, top - 21, 12, 4, '#f3ecd8'); px(ctx, x0 + 10, top - 21, 1, 4, '#c9bda8');         // livre ouvert
+    for (let i = 0; i < 3; i++){ px(ctx, x0 + 5, top - 20 + i, 4, 1, '#9a8e7a'); px(ctx, x0 + 11, top - 20 + i, 4, 1, '#9a8e7a'); }
+    px(ctx, x0 + 15, top - 26, 1, 6, '#e8e0d0'); px(ctx, x0 + 14, top - 27, 2, 2, '#f3ecd8');          // plume
+    px(ctx, x0 + 20, top - 23, 3, 6, '#f3ecd8'); px(ctx, x0 + 19, top - 18, 5, 1, '#d9a35a');         // bougie
+    px(ctx, x0 + 21, top - 26, 1, 3, night ? '#ffd23f' : '#ffb070'); if (night){ ctx.fillStyle = 'rgba(255,200,90,.16)'; ctx.fillRect(x0 + 8, top - 40, 28, 28); }
+    px(ctx, x0 - 8, top - 22, 3, 22, '#5a3418'); px(ctx, x0 - 8, top - 10, 9, 2, '#6e4220'); px(ctx, x0 - 7, top - 8, 2, 8, '#4a2c16'); px(ctx, x0 - 1, top - 8, 2, 8, '#4a2c16');   // chaise
+  }
 }

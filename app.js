@@ -114,6 +114,10 @@ const blank = () => ({
   poids:{},         // date → poids en kg (suivi, sans XP)
   cabane:{},        // objets posés dans la cabane {lit:true}
   sommeil:{},       // date du réveil → heures dormies (suivi, sans XP)
+  journal:{},       // date → texte libre (bureau de la cabane)
+  dq:[],            // quêtes quotidiennes perso, reviennent chaque jour {id,text,stat,xp}
+  dqDone:{},        // date → {id: {text,stat,xp}} : copie au moment de la validation (modifier/supprimer ne touche pas le passé)
+  dqHide:{},        // quêtes quotidiennes de base masquées {seance,rev,lect,puz,kcal}
   mquests:[],       // quêtes principales / secondaires {id,type:'main'|'side',text,done}
   fold:{},          // sections repliées de l'onglet Quêtes
 });
@@ -197,10 +201,11 @@ function allSuccess(e){ return e.sets.length > 0 && e.sets.every(x => x === 1); 
 // Attributs des quêtes quotidiennes validées un jour donné (Ravitaillement exclu : il ne gagne pas d'XP)
 function dailyStatsOn(d){
   const out = [];
-  if (S.workouts.some(w => w.date === d)) out.push('for');
-  if ((S.pomo[d] || 0) >= 2) out.push('sav');
-  if (S.pages.filter(p => p.date === d).reduce((a,p) => a + p.n, 0) >= RULES.objectifPages) out.push('sag');
-  if (S.puzzles.filter(p => p.date === d).length >= RULES.objectifPuzzles) out.push('str');
+  if (dqShown('seance') && S.workouts.some(w => w.date === d)) out.push('for');
+  if (dqShown('rev') && (S.pomo[d] || 0) >= 2) out.push('sav');
+  if (dqShown('lect') && S.pages.filter(p => p.date === d).reduce((a,p) => a + p.n, 0) >= RULES.objectifPages) out.push('sag');
+  if (dqShown('puz') && S.puzzles.filter(p => p.date === d).length >= RULES.objectifPuzzles) out.push('str');
+  for (const id in (S.dqDone || {})[d] || {}){ const x = S.dqDone[d][id]; if (x.stat && x.stat !== 'vit') out.push(x.stat); }   // quêtes quotidiennes perso
   return out;
 }
 function computeEvents(){
@@ -233,6 +238,7 @@ function computeEvents(){
   for (const c of S.courses) for (const k in SN) if (c.steps[k]) push(c.steps[k], 'sav', RULES.etapeCours, `${c.name} : ${SN[k]}`);
   for (const d in S.pomo) if (S.pomo[d] > 0) push(d, 'sav', S.pomo[d]*RULES.pomo, `Révision : ${S.pomo[d]} × 25 min`);
   for (const q of S.tquests || []) if (q.done) push(q.done, q.stat, RULES.queteDemain, `Quête du jour : ${q.text}`);
+  for (const d in S.dqDone || {}) for (const id in S.dqDone[d]){ const x = S.dqDone[d][id]; if (x.xp > 0) push(d, x.stat, x.xp, `Quête quotidienne : ${x.text}`); }
   for (const q of S.mquests || []) if (q.done && q.xp > 0 && q.stat) push(q.done, q.stat, q.xp, `Quête ${q.type === 'main' ? 'principale' : 'secondaire'} : ${q.text}`);
   for (const x of S.exams) if (x.passed) push(x.passed, 'sav', RULES.examen, `Examen réussi : ${x.name}`);
   // Sagesse
@@ -267,7 +273,7 @@ function activeDays(){
   S.exams.forEach(x => x.passed && s.add(x.passed));
   S.pages.forEach(p => s.add(p.date)); S.books.forEach(b => b.done && s.add(b.done));
   (S.tquests || []).forEach(q => q.done && s.add(q.done));
-  S.puzzles.forEach(p => s.add(p.date)); S.elo.forEach(e => s.add(e.date));
+  S.puzzles.forEach(p => s.add(p.date)); S.elo.forEach(e => s.add(e.date)); Object.keys(S.dqDone || {}).forEach(d => s.add(d));
   Object.keys(S.kcal).forEach(d => S.kcal[d] > 0 && s.add(d));
   Object.keys(S.grade || {}).forEach(d => s.add(d));
   (S.mquests || []).forEach(q => q.done && s.add(q.done));
@@ -507,11 +513,19 @@ const protRow = on => `<div class="row">${check(on, 'prot')}${FLASK}<span class=
 /* ================= Écrans ================= */
 // Sur Quêtes et Fiche, la liste défile dans sa propre zone (85 % du haut de l'écran)
 const scroller = () => document.querySelector('.pane-scroll') || document.scrollingElement || document.documentElement;
-function dailyDone(t = today()){
-  const w = S.workouts.some(x => x.date === t), rest = S.rest.includes(t);
+const BASE_DQ = [['seance','Séance de muscu','for'], ['rev','2 × 25 min de révision','sav'], ['lect','Pages de lecture','sag'], ['puz','Puzzles d\'échecs','str'], ['kcal','Ravitaillement','vit']];
+const dqShown = k => !(S.dqHide || {})[k];
+// Quêtes de base validées un jour donné : {seance:true, …}
+function baseDoneOn(t){
   const pagesT = S.pages.filter(p => p.date === t).reduce((a,p) => a + p.n, 0);
-  return [w || rest, (S.pomo[t] || 0) >= 2, pagesT >= RULES.objectifPages, S.puzzles.filter(p => p.date === t).length >= RULES.objectifPuzzles, !!(S.grade || {})[t]].filter(Boolean).length;
+  return {seance: S.workouts.some(x => x.date === t) || S.rest.includes(t), rev: (S.pomo[t] || 0) >= 2, lect: pagesT >= RULES.objectifPages,
+          puz: S.puzzles.filter(p => p.date === t).length >= RULES.objectifPuzzles, kcal: !!(S.grade || {})[t]};
 }
+function dailyDone(t = today()){
+  const b = baseDoneOn(t);
+  return BASE_DQ.filter(([k]) => dqShown(k) && b[k]).length + (S.dq || []).filter(q => ((S.dqDone || {})[t] || {})[q.id]).length;
+}
+const dailyTotal = () => BASE_DQ.filter(([k]) => dqShown(k)).length + (S.dq || []).length;
 /* ---- Bulle du perso (Quêtes) : la phrase du moment, et d'autres phrases en touchant la bulle ---- */
 const PHRASES = [
   `On avance à notre rythme. C'est le bon.`,
@@ -605,7 +619,7 @@ function drawWorld(r, snap){
       <div class="sc-place">${BIOMES[w.biome].name}${w.castle ? ' · château en vue' : ''}${w.river ? ' · rivière' : ''}</div>`;
     // La liste descend jusqu'aux montagnes : le flou coupe leur sommet, juste au-dessus de la bulle du perso
     const bub = over.querySelector('.sc-bub');
-    bubNow.ctx = () => bubbleLine(w, dailyDone(), 5, skyMood() === 'nuit', S.name);
+    bubNow.ctx = () => bubbleLine(w, dailyDone(), dailyTotal(), skyMood() === 'nuit', S.name);
     if (bub){ bub.textContent = bubNow(); placeBubble(); }
     clearInterval(drawWorld.fire);
     if (w.fire) { let t = 0; drawWorld.fire = setInterval(() => { if (!document.hidden && document.contains(cv)) drawFire(cv.getContext('2d'), fx, GH - 4, ++t); }, 450); }
@@ -669,17 +683,48 @@ function viewJour(snap){
   const qKcal = q('vit', !!gT, 'Ravitaillement', `Note la qualité de ce que tu as mangé · rang actuel : ${tierTxt(snap.tier)}`, gT ? `${gT} ${emo(gT)}` : '',
      `${gradeRow(t)}<div class="row"><input class="mid" type="number" inputmode="numeric" min="0" step="50" placeholder="total" value="${kc}" data-in="kcal"><span class="muted">kcal</span></div>`);
 
-  const nDone = [!!(w || rest), pomo >= 2, pagesT >= RULES.objectifPages, puzT >= RULES.objectifPuzzles, !!gT].filter(Boolean).length;
+  const nDone = dailyDone(t), nTot = dailyTotal();
+  const baseQ = {seance:qSeance, rev:qRev, lect:qLect, puz:qPuz, kcal:qKcal};
+  const dT = (S.dqDone || {})[t] || {};
+  const myQ = (S.dq || []).map(x => { const done = !!dT[x.id];
+    return `<div class="quest ${done?'dn':''}">${check(done, 'dqToggle', `data-id="${x.id}"`)}<div class="grow col">
+     <div class="row"><span class="grow qt name">${esc(x.text)}</span><span class="xp">+${done ? dT[x.id].xp : x.xp}</span></div>
+     <div class="row"><span class="chip" style="background:var(--${x.stat})">${STATS.find(s=>s.k===x.stat).abbr}</span><span class="muted small">Chaque jour</span></div></div></div>`; }).join('');
+  const dailyBody = dqEditing ? dqManager() : `${BASE_DQ.filter(([k]) => dqShown(k)).map(([k]) => baseQ[k]).join('')}${myQ}
+     ${nTot ? '' : '<div class="muted small">Aucune quête quotidienne. Touche « Gérer » pour en ajouter.</div>'}
+     <button class="btn sm ghost" data-act="dqEdit" style="align-self:flex-start">⚙ Gérer mes quêtes quotidiennes</button>`;
   return `<div class="pane-head"><div class="row"><div class="grow"><div class="ttl big">Quêtes</div><div class="muted">${longDate(t)}</div></div>
      <div class="center"><div class="num big" style="color:var(--accent)">+${snap.todayXP} XP</div><div class="muted small">aujourd'hui</div></div></div></div>
    <div class="pane-scroll"><div class="pane-inner">
    ${retour}${repos}
-   ${fold('daily', `QUÊTES QUOTIDIENNES · ${nDone}/5`, `${qSeance}${qRev}${qLect}${qPuz}${qKcal}`)}
+   ${fold('daily', `QUÊTES QUOTIDIENNES · ${nDone}/${nTot}`, dailyBody)}
    ${fold('demain', `QUÊTE DU LENDEMAIN${tq ? ` · ${tq.done ? 1 : 0}/1` : ''}`, `${qPerso}${tomorrowWin()}`)}
    ${fold('main', `QUÊTES PRINCIPALES${mqCount('main')}`, mqList('main'))}
    ${fold('side', `QUÊTES SECONDAIRES${mqCount('side')}`, mqList('side'))}
    ${weekWin()}</div></div>
    <button class="bub-hit" aria-label="Changer la phrase du personnage"></button><button class="av-hit" aria-label="Faire bouger le personnage"></button>`;
+}
+// Gestion des quêtes quotidiennes : masquer celles de base, créer / modifier / supprimer les siennes
+let dqEditing = false, dqEditId = null;
+const DQ_MAX = 10;
+function dqManager(){
+  const statSel = (name, cur) => `<select data-in="${name}" class="sel">${STATS.filter(x => x.k !== 'vit').map(x => `<option value="${x.k}" ${x.k===cur?'selected':''}>${x.name}</option>`).join('')}</select>`;
+  const base = BASE_DQ.map(([k, name, st]) => `<div class="row" style="padding:4px 0">${check(dqShown(k), 'dqHide', `data-k="${k}"`)}<span class="chip" style="background:var(--${st})">${STATS.find(x=>x.k===st).abbr}</span><span class="grow">${name}</span><span class="muted small">${dqShown(k) ? 'Affichée' : 'Masquée'}</span></div>`).join('');
+  const mine = (S.dq || []).map(x => dqEditId === x.id
+    ? `<div class="win flat col"><input value="${esc(x.text)}" data-in="dqt-${x.id}" maxlength="80">
+        <div class="row">${statSel('dqs-' + x.id, x.stat)}<input class="mid" type="number" inputmode="numeric" min="1" max="100" value="${x.xp}" data-in="dqx-${x.id}"><span class="muted">XP</span></div>
+        <div class="row"><button class="btn sm pri grow" data-act="dqSave" data-id="${x.id}">Enregistrer</button><button class="btn sm ghost" data-act="dqModify" data-id="">Annuler</button></div></div>`
+    : `<div class="row has-x" style="padding:6px 34px 6px 0"><button class="xdel" data-act="dqDel" data-id="${x.id}" aria-label="Supprimer">✕</button><span class="chip" style="background:var(--${x.stat})">${STATS.find(s=>s.k===x.stat).abbr}</span><span class="grow">${esc(x.text)}</span><span class="xp">+${x.xp}</span><button class="btn sm ghost" data-act="dqModify" data-id="${x.id}">Modifier</button></div>`).join('');
+  const full = (S.dq || []).length >= DQ_MAX;
+  return `<div class="ttl" style="font-size:9px;color:var(--accent)">QUÊTES DE BASE</div>
+    <div class="muted small">Décoche pour masquer. Leur XP vient toujours des actions (séance, pages…).</div>${base}
+    <div class="ttl" style="font-size:9px;color:var(--accent);margin-top:8px">MES QUÊTES · ${(S.dq || []).length}/${DQ_MAX}</div>
+    ${mine || '<div class="muted small">Aucune pour l\'instant.</div>'}
+    ${full ? '<div class="muted small">Maximum atteint.</div>' : `<div class="win flat col"><input placeholder="Nouvelle quête quotidienne (ex. 10 min d'étirements)" data-in="dqnew" maxlength="80">
+      <div class="row">${statSel('dqnews', 'for')}<input class="mid" type="number" inputmode="numeric" min="1" max="100" value="10" data-in="dqnewx"><span class="muted">XP</span>
+      <button class="btn sm" data-act="dqAdd">Créer</button></div></div>`}
+    <div class="muted small">Une modif vaut à partir de maintenant : les jours déjà validés gardent leur XP.</div>
+    <button class="btn pri" data-act="dqEdit">Terminé</button>`;
 }
 // Section repliable (toucher le titre ouvre / ferme), état mémorisé
 function fold(id, title, body){
@@ -721,6 +766,7 @@ function weekWin(){
 /* ---- La cabane (v1.7) : on la meuble en montant de niveau ---- */
 const CABANE = [   // objets déblocables, par niveau perso. Ajouter ici les prochains.
   {k:'lit', name:'Lit', lvl:1, desc:'Pour noter tes heures de sommeil chaque jour.'},
+  {k:'bureau', name:'Bureau', lvl:2, desc:'Un journal libre : une page par jour, pour écrire ce que tu veux et te relire.'},
 ];
 // Objets réellement posés : il faut l'avoir ajouté ET avoir encore le niveau (si le niveau redescend, l'objet se reverrouille)
 const cabItems = lvl => Object.fromEntries(CABANE.filter(o => (S.cabane || {})[o.k] && lvl >= o.lvl).map(o => [o.k, true]));
@@ -736,6 +782,15 @@ function sleepWin(){
      <div class="muted small">${avg != null ? `Moyenne sur 7 jours : ${hFmt(Math.round(avg*10)/10)} h (${w7.length} nuit${w7.length>1?'s':''} notée${w7.length>1?'s':''})` : 'Note tes heures en chiffres, avec les demies : 7,5 = 7 h 30.'}<br>${bienRepose(v) ? `☾ Bien reposé : +${RULES.repos} XP par quête quotidienne validée aujourd'hui.` : `Entre 7 h 30 et 10 h = bien reposé : +${RULES.repos} XP par quête quotidienne validée ce jour-là. En dehors : rien ne change, sans malus.`}</div></div>
    <div class="win flat log">${days.map(d => `<div><span class="d">${shortDate(d)}</span><span class="grow">${Z[d] > 0 ? hFmt(Z[d]) + ' h' + (bienRepose(Z[d]) ? ' ☾' : '') : '<span class="muted">—</span>'}</span>${Z[d] > 0 ? `<span class="xp" style="min-width:${Math.round(Math.min(12, Z[d]) * 7)}px;height:8px;background:var(--sag);display:inline-block;border-radius:0"></span>` : ''}</div>`).join('')}</div>`;
 }
+function journalWin(){
+  const t = today(), J = S.journal || {};
+  const past = Object.keys(J).filter(d => d !== t && J[d]).sort().reverse();
+  return `<div class="sec">Journal</div>
+   <div class="win col"><div class="qt">${longDate(t).replace(/^./, c => c.toUpperCase())}</div>
+     <textarea class="journal" data-in="journal" rows="6" maxlength="5000" placeholder="Écris ce que tu veux : ta journée, une idée, une victoire, un doute…">${esc(J[t] || '')}</textarea>
+     <div class="muted small">Enregistré tout seul. Pas d'XP, pas d'obligation : juste pour toi.</div></div>
+   ${past.length ? `<div class="win flat col">${past.map(d => `<details class="jpage"><summary><span class="d">${shortDate(d)}</span> ${esc(J[d].split('\n')[0].slice(0, 40))}${J[d].length > 40 ? '…' : ''}</summary><div class="jtext">${esc(J[d])}</div></details>`).join('')}</div>` : ''}`;
+}
 function viewCabane(snap){
   const lvl = snap.perso, C = cabItems(lvl);
   const items = CABANE.map(o => {
@@ -748,7 +803,8 @@ function viewCabane(snap){
    <div class="row"><div class="grow"><div class="ttl big">Ta cabane</div><div class="muted small">${nb ? `${nb} objet${nb>1?'s':''} posé${nb>1?'s':''}` : 'Vide pour l\'instant. Monte de niveau pour la meubler.'}</div></div></div>
    <div class="cab-room"><canvas id="cabcv" width="160" height="100"></canvas></div><!--/tete-->
    <div class="sec">Mobilier</div><div class="win flat">${items}<div class="muted small" style="margin-top:6px">D'autres objets arriveront avec les prochains niveaux.</div></div>
-   ${C.lit ? sleepWin() : ''}`;
+   ${C.lit ? sleepWin() : ''}
+   ${C.bureau ? journalWin() : ''}`;
 }
 function viewFiche(snap){
   const st = stageOf(snap.lv.for.lvl);
@@ -886,6 +942,9 @@ function viewSavoir(snap, arg){
    <div class="sec">Journal Savoir</div><div class="win flat">${journal('sav', snap)}</div>`;
 }
 
+// Journal du bureau : enregistré pendant la frappe, sans redessiner l'écran
+function saveJournal(el){ S.journal = S.journal || {}; const v = el.value.replace(/\s+$/, ''); if (v) S.journal[today()] = v; else delete S.journal[today()]; save(); }
+document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.in === 'journal') saveJournal(e.target); });
 let editingBook = null;   // livre en cours de modification (Sagesse)
 function viewSagesse(snap){
   const t = today();
@@ -978,7 +1037,7 @@ function viewReglages(){
      Quête du lendemain réussie : +${RULES.queteDemain} XP. Quêtes principales et secondaires : l'XP et l'attribut que tu choisis (1 à 100 XP). Récompenses : un objet de garde-robe par niveau perso, du 1 au 10.<br>
      Aucune pénalité. Après ${RULES.absenceRetour} jours sans rien, l'XP du jour de reprise compte double.</div></div>
    <button class="btn danger" data-act="reset">Tout effacer</button>
-   <div class="muted small center">Life RPG · prototype v1.9.3</div>`;
+   <div class="muted small center">Life RPG · prototype v2.0</div>`;
 }
 
 /* ================= Rendu et routage ================= */
@@ -1060,6 +1119,24 @@ const ACTS = {
     S.tquests = (S.tquests || []).filter(x => x.date !== d); S.tquests.push({id:uid(), date:d, stat: val('tqstat') || 'sag', text, done:null, at: Date.now()}); toast('Quête prête pour demain'); },
   tqDel(el){ const q = S.tquests.find(x => x.id === el.dataset.id); S.tquests = S.tquests.filter(x => x !== q); setTimeout(() => { const i = document.querySelector('[data-in=tqtext]'); if (i && q) { i.value = q.text; document.querySelector('[data-in=tqstat]').value = q.stat; } }, 0); },
   tqDone(el){ const q = S.tquests.find(x => x.id === el.dataset.id); q.done = q.done ? null : today(); if (q.done) toast(`Quête réussie ! +${RULES.queteDemain} XP`); },
+  dqEdit(){ dqEditing = !dqEditing; dqEditId = null; },
+  dqHide(el){ const k = el.dataset.k; S.dqHide = S.dqHide || {}; if (S.dqHide[k]) delete S.dqHide[k]; else S.dqHide[k] = true; },
+  dqAdd(){ const text = val('dqnew'); if (!text) return toast('Écris ta quête'); S.dq = S.dq || [];
+    if (S.dq.length >= DQ_MAX) return toast(`${DQ_MAX} quêtes maximum`);
+    const xp = Math.max(0, Math.min(100, Math.round(parseFloat(val('dqnewx')) || 0))); if (!xp) return toast('Indique l\'XP (de 1 à 100)');
+    S.dq.push({id: uid(), text, stat: val('dqnews') || 'for', xp}); toast('Quête quotidienne créée'); },
+  dqModify(el){ dqEditId = el.dataset.id || null; },
+  dqSave(el){ const x = (S.dq || []).find(q => q.id === el.dataset.id); if (!x) return;
+    const text = val('dqt-' + x.id); if (!text) return toast('Écris ta quête');
+    const xp = Math.max(0, Math.min(100, Math.round(parseFloat(val('dqx-' + x.id)) || 0))); if (!xp) return toast('Indique l\'XP (de 1 à 100)');
+    Object.assign(x, {text, stat: val('dqs-' + x.id) || x.stat, xp}); dqEditId = null; toast('Quête modifiée'); },
+  dqDel(el){ const x = (S.dq || []).find(q => q.id === el.dataset.id); if (!x) return;
+    if (!sure(el, `Supprimer la quête quotidienne « ${x.text} » ? Elle ne reviendra plus. L'XP des jours déjà validés est gardée.`)) return;
+    S.dq = S.dq.filter(q => q !== x); },
+  dqToggle(el){ const x = (S.dq || []).find(q => q.id === el.dataset.id); if (!x) return; const t = today();
+    S.dqDone = S.dqDone || {}; const d = S.dqDone[t] = S.dqDone[t] || {};
+    if (d[x.id]) delete d[x.id]; else { d[x.id] = {text: x.text, stat: x.stat, xp: x.xp}; toast(`+${x.xp} XP ${STATS.find(s=>s.k===x.stat).name}`); }
+    if (!Object.keys(d).length) delete S.dqDone[t]; },
   mqAdd(el){ const t = el.dataset.t, text = val('mq-' + t); if (!text) return toast('Écris ta quête');
     const xp = Math.max(0, Math.min(100, Math.round(parseFloat(val('mqx-' + t)) || 0)));
     if (!xp) return toast('Indique l\'XP (de 1 à 100)');
@@ -1195,6 +1272,7 @@ document.addEventListener('change', e => {
   else if (k === 'load'){ if (isNaN(num)) delete S.loads[el.dataset.id]; else S.loads[el.dataset.id] = num;
     if (S.cur && S.cur.ex[el.dataset.id] && !S.cur.ex[el.dataset.id].sets.some(x => x)) S.cur.ex[el.dataset.id].kg = isNaN(num) ? null : num; }
   else if (k === 'sommeil'){ if (!cabItems(persoLvl).lit) return; S.sommeil = S.sommeil || {}; if (num > 0 && num <= 24) S.sommeil[today()] = Math.round(num*4)/4; else { delete S.sommeil[today()]; if (String(el.value).trim()) toast('Entre un nombre d\'heures, ex. 7,5'); } }
+  else if (k === 'journal'){ saveJournal(el); return; }
   else if (k === 'poids'){ S.poids = S.poids || {}; if (num > 0 && num < 400) S.poids[today()] = Math.round(num*10)/10; else delete S.poids[today()]; }
   else if (k === 'name'){ S.name = el.value.trim() || 'Boss'; }
   else if (k === 'import'){
