@@ -104,6 +104,7 @@ const blank = () => ({
   exams:[],         // {id,name,passed}
   pomo:{},          // ancien : date → nombre de blocs de 25 min (gardé pour l'historique)
   revb:{},          // date → nombre de blocs de révision de 1 h 30
+  gold:0, bag:[], found:{}, owned:{}, mis:{}, title:'',   // v2.2 : or, sac de breloques, collection, achats, missions, titre
   outfit:{},
   theme:'pixel',
   sound:true,
@@ -314,20 +315,21 @@ const WARDROBE = {
   top:    [{v:'none',   label:'Torse nu'},
            {v:'tee-0',  label:'T-shirt blanc', c:'#f5f1e6'}, {v:'tee-1', label:'T-shirt rouge', c:'#ff5d5d'}, {v:'tee-2', label:'T-shirt noir', c:'#2b2d42'},
            {v:'pull-0', label:'Pull gris', c:'#9aa6d6'},     {v:'pull-1', label:'Pull violet', c:'#8e5cff'}, {v:'pull-2', label:'Pull vert', c:'#3fa34d'},
-           {v:'coat',   label:'Blouse de médecin', c:'#eef2f7', lvl:6}],
+           {v:'coat',   label:'Blouse de médecin', c:'#eef2f7', lvl:6},
+           {v:'tee-3', label:'T-shirt doré', c:'#e0b84a', shop:200}, {v:'pull-3', label:'Pull d\'aventurier', c:'#2f6b3a', shop:250}],
   bottom: [{v:'short-0', label:'Short rose', c:'#ff5d73'},   {v:'short-1', label:'Short noir', c:'#2b2d42'},   {v:'short-2', label:'Short bleu', c:'#4fc3ff'},
            {v:'pant-0',  label:'Jean', c:'#3b5bdb'},         {v:'pant-1',  label:'Pantalon beige', c:'#c8a97e'}, {v:'pant-2', label:'Pantalon noir', c:'#2b2d42'},
-           {v:'stripe',  label:'Pantalon rayé', c:'#3b3f8f', lvl:3}],
+           {v:'stripe',  label:'Pantalon rayé', c:'#3b3f8f', lvl:3}, {v:'pant-3', label:'Pantalon de cuir', c:'#5a3418', shop:250}],
   belt:   [{v:'none', label:'Rien'}, {v:'champ', label:'Ceinture de champion', lvl:7}],
   back:   [{v:'none', label:'Rien'}, {v:'cape', label:'Cape rouge', lvl:8}],
   shoes:  [{v:'white', label:'Baskets blanches', c:'#f5f1e6'}, {v:'black', label:'Baskets noires', c:'#2b2d42'},
            {v:'red', label:'Baskets rouges', c:'#ff5d5d'}, {v:'blue', label:'Baskets bleues', c:'#4fc3ff'},
-           {v:'gold', label:'Baskets dorées', c:'#ffd23f', lvl:9}],
+           {v:'gold', label:'Baskets dorées', c:'#ffd23f', lvl:9}, {v:'boots', label:'Bottes de voyage', c:'#6e4220', shop:220}],
 };
 const OUTFIT0 = {head:'none', face:'none', beard:'none', top:'none', bottom:'short-0', belt:'none', back:'none', shoes:'white'};
 const REWARDS = Object.entries(WARDROBE).flatMap(([part, l]) => l.filter(i => i.lvl).map(i => ({...i, part}))).sort((a,b) => a.lvl - b.lvl);
 let persoLvl = 0;   // mis à jour à chaque rendu
-const unlocked = it => !it.lvl || persoLvl >= it.lvl;
+const unlocked = it => (!it.lvl || persoLvl >= it.lvl) && (!it.shop || !!(S.owned || {})['w:' + it.v]);
 const wItem = (part, v) => { const it = WARDROBE[part].find(x => x.v === v); return it && unlocked(it) ? it : WARDROBE[part].find(x => x.v === OUTFIT0[part]); };
 const shade = (hex, f=.75) => '#' + [1,3,5].map(i => Math.round(parseInt(hex.slice(i,i+2),16)*f).toString(16).padStart(2,'0')).join('');
 
@@ -434,7 +436,7 @@ document.addEventListener('toggle', e => {
 function wardrobeWin(){
   const o = Object.assign({}, OUTFIT0, S.outfit);
   const sw = (part, it) => {
-    if (!unlocked(it)) return `<div class="sw lock" title="${it.label}"><span class="ttl" style="font-size:7px">🔒 NIV ${it.lvl}</span><span class="small">${it.label}</span></div>`;
+    if (!unlocked(it)) return `<div class="sw lock" title="${it.label}"><span class="ttl" style="font-size:7px">🔒 ${it.shop ? 'MARCHÉ' : 'NIV ' + it.lvl}</span><span class="small">${it.label}</span></div>`;
     const on = wItem(part, o[part]).v === it.v;
     const v = on && it.lvl && OUTFIT0[part] !== it.v ? OUTFIT0[part] : it.v;   // retoucher une récompense portée = l'enlever
     return `<button class="sw ${on?'on':''}" data-act="outfit" data-part="${part}" data-v="${v}" title="${it.label}" aria-label="${it.label}">${avatarSVG(2, 34, Object.assign({}, o, {[part]: it.v}))}</button>`;
@@ -621,6 +623,7 @@ function drawWorld(r, snap){
     const avX = w.fire ? (fx - 14) * scale : box.clientWidth * .44;
     const avW = Math.min(70, box.clientWidth * .13), avB = Math.round((LIFT + 2) * scale), bubRight = avX + avW + 150 > box.clientWidth;
     over.innerHTML = `<div class="sc-av" style="left:${Math.round(avX)}px;bottom:${avB}px">${avatarSVG(stageOf(snap.lv.for.lvl), 44)}</div>
+      ${owned('chat') ? `<div class="sc-cat" style="left:${Math.round(avX - avW * .45)}px;bottom:${avB}px">${pix(SK.chat.g, Math.max(2, Math.round(avW / 26)))}</div>` : ''}
       ${w.fire && mood !== 'jour' ? `<div class="sc-glow" style="left:${Math.round(fx * scale)}px"></div>` : ''}
       <div class="sc-bub ${bubRight ? 'to-l' : 'to-r'}" style="bottom:${avB + Math.round(avW * .55)}px;${bubRight ? `right:${Math.round(box.clientWidth - avX + 6)}px` : `left:${Math.round(avX + avW + 6)}px`}">${esc(bubNow())}</div>
       <div class="sc-place">${BIOMES[w.biome].name}${w.castle ? ' · château en vue' : ''}${w.river ? ' · rivière' : ''}</div>`;
@@ -813,6 +816,7 @@ function viewCabane(snap){
    <div class="row"><div class="grow"><div class="ttl big">Ta cabane</div><div class="muted small">${nb ? `${nb} objet${nb>1?'s':''} posé${nb>1?'s':''}` : 'Vide pour l\'instant. Monte de niveau pour la meubler.'}</div></div></div>
    <div class="cab-room"><canvas id="cabcv" width="160" height="100"></canvas></div><!--/tete-->
    <div class="sec">Mobilier</div><div class="win flat">${items}<div class="muted small" style="margin-top:6px">D'autres objets arriveront avec les prochains niveaux.</div></div>
+   <div class="sec">Décorations</div><div class="win flat">${['plante','tapis','tableau','chat'].filter(owned).length ? `<div class="row wrap" style="gap:10px">${['plante','tapis','tableau','chat'].filter(owned).map(k => `<span class="row small" style="gap:6px">${pix(SK[k].g, 3)}${SK[k].name}</span>`).join('')}</div>` : ''}<div class="muted small">Le marché du village vend des décorations, et même un compagnon. <a href="#marche">Aller au marché</a></div></div>
    ${C.lit ? sleepWin() : ''}
    ${C.bureau ? journalWin() : ''}`;
 }
@@ -830,7 +834,7 @@ function viewFiche(snap){
       ${bar(l.into/l.cost, s.k)}<div class="row muted small"><span class="grow">${s.sub}${eloV}</span><span class="num" style="font-size:17px">niv. ${l.lvl+1} : ${l.into}/${l.cost}</span></div></div></a>`;
   }).join('');
   return `<div class="pane-head"><div class="win row" style="gap:14px"><div id="hero">${avatarSVG(st, 72)}</div>
-     <div class="grow col"><div class="ttl xl">${esc(S.name)}</div><div class="muted small">Stade ${st+1}/6 · ${STAGES[st]}</div>
+     <div class="grow col"><div class="ttl xl">${esc(S.name)}</div>${titleTxt() ? `<div class="ttl" style="color:var(--accent);font-size:8px">« ${esc(titleTxt())} »</div>` : ''}<div class="muted small">Stade ${st+1}/6 · ${STAGES[st]}</div>
      <div class="row wrap"><span class="ttl" style="white-space:nowrap">NIV. ${snap.perso} · ${tierTxt(snap.tier)}</span></div></div></div>
    ${wardrobeWin()}</div>
    <div class="pane-scroll"><div class="pane-inner"><div class="win"><div class="ttl" style="color:var(--accent)">ATTRIBUTS</div>${rows}</div>
@@ -1047,12 +1051,214 @@ function viewReglages(){
      Quête du lendemain réussie : +${RULES.queteDemain} XP. Quêtes principales et secondaires : l'XP et l'attribut que tu choisis (1 à 100 XP). Récompenses : un objet de garde-robe par niveau perso, du 1 au 10.<br>
      Aucune pénalité. Après ${RULES.absenceRetour} jours sans rien, l'XP du jour de reprise compte double.</div></div>
    <button class="btn danger" data-act="reset">Tout effacer</button>
-   <div class="muted small center">Life RPG · prototype v2.1</div>`;
+   <div class="muted small center">Life RPG · prototype v2.2</div>`;
 }
 
+/* ================= v2.2 : la Map, les missions, les breloques, l'or et le marché ================= */
+// Palette commune des petits dessins (8×8) : X contour, . transparent
+const PAL = {X:'#1a1222', g:'#f2c94c', G:'#b8862e', y:'#ffe08a', s:'#d8dde6', S:'#8a93a3', r:'#c8323a', R:'#7a1a22', b:'#9a6234', B:'#5a3418',
+  w:'#f3ecd8', p:'#f0a8c8', c:'#5fc8e0', C:'#2a7a9a', o:'#e08a2a', O:'#a85a1a', n:'#5fa04e', N:'#2f6b3a', k:'#8a8a8a', K:'#4a4a4a', v:'#a87ae0', V:'#5a3a8a'};
+const pix = (g, k = 3, dark = false) => { let r = '';
+  g.forEach((row, y) => [...row].forEach((ch, x) => { const c = PAL[ch]; if (c) r += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${dark ? (ch === 'X' ? '#120c18' : '#3a2e44') : c}"/>`; }));
+  return `<svg viewBox="0 0 ${g[0].length} ${g.length}" style="width:${Math.round(g[0].length*k)}px;height:${Math.round(g.length*k)}px;shape-rendering:crispEdges;vertical-align:middle;flex:none" aria-hidden="true">${r}</svg>`; };
+// Rareté : chance de base sur 100 breloques (mission niveau 1) et couleur
+const RARE = [{n:'Commune', c:'#b8b0a0', w:70}, {n:'Peu commune', c:'#7cc060', w:22}, {n:'Rare', c:'#5fc8e0', w:7}, {n:'Épique', c:'#b98af0', w:0.9}, {n:'Légendaire', c:'#ffd23f', w:0.1}];
+const TRINKETS = [
+  {k:'anneau', name:'Anneau de fer', r:0, v:8, g:['........','..XXXX..','.XsSSsX.','XsX..XSX','XSX..XsX','.XsSSsX.','..XXXX..','........']},
+  {k:'perle', name:'Perle de verre', r:0, v:6, g:['........','..XXXX..','.XcccCX.','XcwccCCX','XcccccCX','XCcccCCX','.XCCCCX.','..XXXX..']},
+  {k:'plume', name:'Plume de geai', r:0, v:5, g:['......XX','.....XcX','....XcCX','...XcCX.','..XcCX..','.XcCX...','.XwX....','w.......']},
+  {k:'de', name:'Dé en os', r:0, v:7, g:['XXXXXXX.','XwwwwwX.','XwXwwwX.','XwwXwwX.','XwwwXwX.','XwwwwwX.','XXXXXXX.','........']},
+  {k:'piece', name:'Pièce ancienne', r:0, v:12, g:['..XXXX..','.XggggX.','XgyGGggX','XgGggGgX','XgGggGgX','XggGGggX','.XGgggX.','..XXXX..']},
+  {k:'bagueA', name:'Bague d\'argent', r:1, v:25, g:['...XX...','..XccX..','.XsCCsX.','XsX..XSX','XsX..XSX','XsX..XSX','.XsSSSX.','..XXXX..']},
+  {k:'broche', name:'Broche fleurie', r:1, v:22, g:['...XX...','..XppX..','.XXppXX.','XppyyppX','XppyyppX','.XXppXX.','..XppX..','...XX...']},
+  {k:'medaillon', name:'Médaillon', r:1, v:30, g:['.k....k.','..k..k..','...XX...','..XggX..','.XgyggX.','.XggrgX.','.XGggGX.','..XXXX..']},
+  {k:'coquillages', name:'Collier de coquillages', r:1, v:20, g:['k......k','.w....w.','.k....k.','..p..p..','..k..k..','...ww...','..XppX..','...XX...']},
+  {k:'flute', name:'Flûte en bois', r:1, v:28, g:['......XX','.....XbX','....XBX.','...XbX..','..XBX...','.XbX....','XbX.....','XX......']},
+  {k:'ambre', name:'Collier d\'ambre', r:2, v:70, g:['g......g','.g....g.','..g..g..','...gg...','..XooX..','.XoyoOX.','.XooOOX.','..XXXX..']},
+  {k:'rubis', name:'Bague à rubis', r:2, v:90, g:['...XX...','..XrrX..','.XgRRgX.','XgX..XGX','XgX..XGX','XgX..XGX','.XgGGGX.','..XXXX..']},
+  {k:'calice', name:'Calice doré', r:2, v:110, g:['XXXXXXXX','XgygggGX','XggrggGX','.XgggGX.','..XgGX..','...XX...','..XggX..','.XXXXXX.']},
+  {k:'dague', name:'Dague ornée', r:2, v:85, g:['......XX','.....XsX','....XsSX','...XsSX.','.XXsSX..','.XgXX...','XrXgX...','XXX.....']},
+  {k:'couronne', name:'Couronne ébréchée', r:3, v:300, g:['........','X..X...X','XX.XX.XX','XgXgyXgX','XgggggGX','XgrgcgGX','XGGGGGGX','XXXXXXXX']},
+  {k:'oeuf', name:'Œuf de dragon', r:3, v:350, g:['...XX...','..XvvX..','.XvVvvX.','.XvvvVX.','XvVvvvvX','XvvvVvVX','.XVvvVX.','..XXXX..']},
+  {k:'coffre', name:'Coffre au trésor caché', r:4, v:1000, g:['.XXXXXX.','XbbbbbbX','XBBBBBBX','XXXgyXXX','XbbgGbbX','XbbbbbbX','XBBBBBBX','XXXXXXXX']},
+];
+const TK = Object.fromEntries(TRINKETS.map(t => [t.k, t]));
+const COIN = TK.piece.g;
+const orTxt = n => `<span class="or">${pix(COIN, 2)} ${n}</span>`;
+// Missions : 6 lieux, chacun avec son dessin
+const MIS = [
+  {k:'grotte', name:'Grotte des chauves-souris', g:['..XXXX..','.XKKKKX.','XKKXXKKX','XKXXXXKX','XKXXXXKX','XKXXXXKX','nnnnnnnn','NNNNNNNN']},
+  {k:'herbes', name:'Cueillette au bois clair', g:['...n....','..nNn.p.','.n.N.pyp','...N..p.','.nnNn.N.','..nNnNN.','...NNN..','..bbbb..']},
+  {k:'peche', name:'Pêche au lac', g:['........','X..XXXX.','XXXcccCX','XcCcXccX','XXXcccCX','X..XXXX.','........','cCcCcCcC']},
+  {k:'ruines', name:'Ruines oubliées', g:['XXXXX...','XwkkX...','.XkX..XX','.XkX.XkX','.XkX.XkX','.XKX.XKX','XkkkXkkX','nnnnnnnn']},
+  {k:'col', name:'Col de la montagne', g:['...XX...','..XwwX..','..XwkX..','.XkkKKX.','.XkKKKX.','XkkKKKKX','XKKKKKKX','nnnnnnnn']},
+  {k:'loup', name:'Traque du loup gris', g:['X.....X.','XkX.XkX.','XkkXkkX.','XkykkykX','.XkkkkX.','..XKKX..','...XX...','........']},
+];
+const MK = Object.fromEntries(MIS.map(m => [m.k, m]));
+const MIS_RETOUR = 20;   // heure du retour de mission (le soir)
+const MIS_CH = {'-1':95, '0':75, '1':35, '2':10, '3':2};
+const baseCh = gap => gap <= -2 ? 100 : gap >= 4 ? 1 : MIS_CH[gap];
+// Chance finale : base × 1,05 par quête quotidienne validée ce jour-là (plafond ×1,2), + 10 avec une boussole, 100 % max
+const questMult = d => Math.min(1.2, Math.pow(1.05, dailyDone(d)));
+const chanceOf = (lvl, L, d, boost) => Math.min(100, Math.round(baseCh(lvl - L) * questMult(d)) + (boost ? 10 : 0));
+const persoMis = () => Math.max(1, persoLvl);
+function misOffers(d, salt){
+  const L = persoMis(), r = seeded('mis-' + d + '-' + salt);
+  const pool = MIS.map(m => m.k), pick = () => pool.splice(Math.floor(r() * pool.length), 1)[0];
+  const lv = [L, L + 1 + (r() < .5 ? 0 : 1), Math.max(1, L - 2) + Math.floor(r() * (Math.min(L + 4, L + 2 + 4) - Math.max(1, L - 2) + 1))];
+  return lv.map(l => ({lvl: Math.min(l, L + 4), t: pick()})).sort((a, b) => a.lvl - b.lvl);
+}
+function misDay(d = today()){
+  S.mis = S.mis || {};
+  if (!S.mis[d]){ S.mis[d] = {salt:0, offers: misOffers(d, 0), pick:null}; save(); }
+  return S.mis[d];
+}
+const misOpen = () => new Date().getHours() < MIS_RETOUR;
+// Tirage d'une breloque : les raretés au-dessus de « commune » deviennent plus probables avec le niveau de la mission
+function drawTrinket(r, lvl){
+  const w = RARE.map((x, i) => i ? x.w * (1 + .35 * (lvl - 1)) : x.w), tot = w.reduce((a, b) => a + b, 0);
+  let x = r() * tot, ri = 0; while (ri < w.length - 1 && x >= w[ri]){ x -= w[ri]; ri++; }
+  const l = TRINKETS.filter(t => t.r === ri); return l[Math.floor(r() * l.length)].k;
+}
+// Retour de mission : le soir du jour choisi (ou plus tard si l'appli n'a pas été ouverte). Tirage fixé par la date.
+function resolveMissions(){
+  let ch = false; const t = today(), late = !misOpen();
+  for (const d in S.mis || {}){
+    const M = S.mis[d]; if (M.pick == null || M.res) continue;
+    if (d > t || (d === t && !late)) continue;
+    const o = M.offers[M.pick], pc = chanceOf(o.lvl, M.L, d, M.boost), r = seeded('roll-' + d + '-' + o.t + '-' + o.lvl);
+    const ok = r() * 100 < pc, loot = [];
+    if (ok){ const n = 1 + Math.floor((o.lvl - 1) / 3) + ((S.owned || {}).sac ? 1 : 0);
+      for (let i = 0; i < n; i++){ const k = drawTrinket(r, o.lvl); loot.push(k); S.bag.push({id: uid(), k, d}); S.found[k] = true; } }
+    M.res = {ok, ch: pc, loot, seen: false}; ch = true;
+  }
+  return ch;
+}
+// Le marché
+const SHOP = [
+  {k:'boussole', name:'Boussole', price:100, kind:'conso', desc:'+10 % de chance sur ta prochaine mission.', g:['..XXXX..','.XggggX.','XgwrwwgX','XgwrwwgX','XgwwKwgX','XgwwKwgX','.XggggX.','..XXXX..']},
+  {k:'lanterne', name:'Lanterne', price:40, kind:'conso', desc:'Relance les 3 missions du jour (avant de partir).', g:['...XX...','..X..X..','.XXXXXX.','.XyooyX.','.XoyyoX.','.XyooyX.','.XXXXXX.','..XXXX..']},
+  {k:'sac', name:'Grand sac', price:800, kind:'perm', desc:'+1 breloque à chaque mission réussie. Pour toujours.', g:['..XXXX..','.XbXXbX.','XbbbbbbX','XBBBBBBX','XbbgbbbX','XbbbbbbX','XBBBBBBX','.XXXXXX.']},
+  {k:'chat', name:'Chat roux', price:1200, kind:'perm', desc:'Un compagnon. Il s\'assoit à côté de toi au feu de camp et dort dans ta cabane.', g:['X...X...','XoXoX...','XoooX...','XXoXX..X','.XooooXo','.XooOoX.','.XoXXoX.','.XX..XX.']},
+  {k:'plante', name:'Plante en pot', price:150, kind:'deco', desc:'Près de la porte de ta cabane.', g:['..n..n..','.nNnnNn.','..nNNn..','...NN...','.XXXXXX.','.XoooOX.','..XoOX..','..XXXX..']},
+  {k:'tapis', name:'Tapis tressé', price:200, kind:'deco', desc:'Au milieu du plancher de ta cabane.', g:['........','........','XXXXXXXX','XoyoyoyX','XooooooX','XoyoyoyX','XXXXXXXX','........']},
+  {k:'tableau', name:'Tableau', price:300, kind:'deco', desc:'Un paysage, au-dessus du lit.', g:['GGGGGGGG','GccccgcG','GcKkcccG','GKkKkccG','GnnnnnnG','GnNnnNnG','GGGGGGGG','........']},
+  {k:'t:aventurier', name:'Titre « l\'Aventurier »', price:150, kind:'titre', title:'l\'Aventurier'},
+  {k:'t:marchand', name:'Titre « le Marchand »', price:300, kind:'titre', title:'le Marchand'},
+  {k:'t:chasseur', name:'Titre « Chasseur de trésors »', price:500, kind:'titre', title:'Chasseur de trésors'},
+];
+const SK = Object.fromEntries(SHOP.map(o => [o.k, o]));
+const owned = k => (S.owned || {})[k];
+const decoItems = () => Object.fromEntries(['plante','tapis','tableau','chat'].filter(owned).map(k => [k, true]));
+const shopTenues = () => Object.entries(WARDROBE).flatMap(([part, l]) => l.filter(i => i.shop).map(i => ({...i, part})));
+const titleTxt = () => S.title && SK['t:' + S.title] ? SK['t:' + S.title].title : '';
+
+function viewMap(snap){
+  const t = today(), M = misDay(t), nBag = S.bag.length;
+  const hot = (l, tp, w, h, href, act, label) => `<a class="map-hot" style="left:${l}%;top:${tp}%;width:${w}%;height:${h}%" ${href ? `href="${href}"` : `href="#map" data-act="${act}"`} aria-label="${label}"></a>`;
+  const lab = (l, tp, txt) => `<span class="map-lab" style="left:${l}%;top:${tp}%">${txt}</span>`;
+  // Mission du jour
+  let mis;
+  const o = M.pick != null ? M.offers[M.pick] : null;
+  if (o && M.res){
+    const sum = M.res.loot.reduce((a, k) => a + TK[k].v, 0);
+    mis = M.res.ok ? `<div class="win mis-res ok"><div class="ttl" style="color:var(--vit)">MISSION RÉUSSIE</div>
+        <div class="row">${pix(MK[o.t].g, 4)}<div class="grow col"><span class="name">${MK[o.t].name} · niv ${o.lvl}</span><span class="muted small">Chance : ${M.res.ch} %. Tu rapportes ${M.res.loot.length} breloque${M.res.loot.length > 1 ? 's' : ''} (valeur ${sum} or).</span></div></div>
+        <div class="row wrap" style="gap:10px">${M.res.loot.map(k => `<div class="loot" style="--rc:${RARE[TK[k].r].c}">${pix(TK[k].g, 4)}<span>${TK[k].name}</span></div>`).join('')}</div>
+        <a class="btn sm pri" href="#marche" style="text-align:center;text-decoration:none">Aller vendre au marché</a></div>`
+      : `<div class="win mis-res"><div class="ttl" style="color:var(--accent2)">MISSION RATÉE</div>
+        <div class="row">${pix(MK[o.t].g, 4)}<div class="grow col"><span class="name">${MK[o.t].name} · niv ${o.lvl}</span><span class="muted small">Chance : ${M.res.ch} %. Tu reviens les mains vides. Demain, trois nouvelles missions t'attendent.</span></div></div></div>`;
+  } else if (o){
+    const pc = chanceOf(o.lvl, M.L, t, M.boost);
+    mis = `<div class="win"><div class="ttl" style="color:var(--accent)">EN ROUTE</div>
+      <div class="row">${pix(MK[o.t].g, 4)}<div class="grow col"><span class="name">${MK[o.t].name} · niv ${o.lvl}</span>
+      <span class="muted small">Retour ce soir à ${MIS_RETOUR} h. Chance actuelle : <b style="color:var(--accent)">${pc} %</b>${M.boost ? ' (boussole comprise)' : ''}.<br>Chaque quête quotidienne validée avant le retour l'augmente (×1,05 par quête, ×1,2 max).</span></div></div></div>`;
+  } else if (!misOpen()){
+    mis = `<div class="win flat"><div class="muted">Trop tard pour partir aujourd'hui : les missions se choisissent avant ${MIS_RETOUR} h. Trois nouvelles missions t'attendent demain matin.</div></div>`;
+  } else {
+    const nb = owned('boussole') || 0, nl = owned('lanterne') || 0;
+    mis = `<div class="win flat"><div class="muted small">Choisis UNE mission. Tu pars maintenant et tu reviens ce soir à ${MIS_RETOUR} h avec le résultat. Chaque quête quotidienne validée d'ici là augmente ta chance (×1,05 par quête, ×1,2 max). Quêtes validées aujourd'hui : ${dailyDone(t)}.</div></div>
+      ${M.offers.map((x, i) => { const pc = chanceOf(x.lvl, persoMis(), t, misBoost && nb > 0); const gap = x.lvl - persoMis();
+        return `<div class="win flat row mis">${pix(MK[x.t].g, 4)}<div class="grow col"><span class="name">${MK[x.t].name}</span>
+          <span class="small muted">Niveau ${x.lvl}${gap === 0 ? ' · ton niveau' : gap > 0 ? ` · +${gap}` : ` · ${gap}`} · ${1 + Math.floor((x.lvl - 1) / 3)} breloque${x.lvl > 3 ? 's' : ''} si réussite</span></div>
+          <div class="col" style="align-items:flex-end;gap:4px"><span class="ttl" style="color:${pc >= 75 ? 'var(--vit)' : pc >= 30 ? 'var(--accent)' : 'var(--accent2)'}">${pc} %</span><button class="btn sm pri" data-act="misGo" data-i="${i}">Partir</button></div></div>`; }).join('')}
+      <div class="row wrap" style="gap:8px">${nb ? `<button class="btn sm ${misBoost ? 'pri' : ''}" data-act="misBoost">${pix(SK.boussole.g, 2)} Boussole ${misBoost ? 'prête' : 'rangée'} (${nb})</button>` : ''}
+        ${nl ? `<button class="btn sm" data-act="misReroll">${pix(SK.lanterne.g, 2)} Relancer (${nl})</button>` : ''}</div>`;
+  }
+  // Historique et collection
+  const past = Object.keys(S.mis || {}).filter(d => d < t && S.mis[d].res).sort().reverse().slice(0, 7);
+  const hist = past.length ? `<div class="sec">Dernières missions</div><div class="win flat log">${past.map(d => { const X = S.mis[d], x = X.offers[X.pick];
+    return `<div><span class="d">${shortDate(d)}</span><span class="grow">${MK[x.t].name} · niv ${x.lvl}</span><span style="color:${X.res.ok ? 'var(--vit)' : 'var(--accent2)'}">${X.res.ok ? '✓ ' + X.res.loot.length : '✗'}</span></div>`; }).join('')}</div>` : '';
+  const nf = TRINKETS.filter(x => S.found[x.k]).length;
+  const coll = `<div class="sec">Collection · ${nf}/${TRINKETS.length} breloques</div><div class="win flat"><div class="coll">${TRINKETS.map(x => S.found[x.k]
+      ? `<div title="${esc(x.name)}" style="--rc:${RARE[x.r].c}">${pix(x.g, 3)}</div>` : `<div title="Inconnue">${pix(x.g, 3, true)}</div>`).join('')}</div>
+    <div class="muted small">Les silhouettes sombres restent à trouver. Il paraît qu'un coffre au trésor dort quelque part…</div></div>`;
+  return `<div class="row"><div class="grow"><div class="ttl big">La map</div><div class="muted small">Touche la maison ou le village.</div></div>
+      <div class="col" style="align-items:flex-end;gap:2px"><span class="ttl">${orTxt(S.gold)}</span><span class="muted small">${nBag} breloque${nBag > 1 ? 's' : ''} dans le sac</span></div></div>
+    <div class="map-box"><canvas id="mapcv" width="160" height="100"></canvas>
+      ${hot(0, 0, 100, 27, '', 'foret', 'Forêt')}${hot(84, 27, 16, 73, '', 'foret', 'Forêt')}${hot(6, 58, 22, 28, '#cabane', '', 'Ta cabane')}${hot(57, 42, 27, 34, '#marche', '', 'Le village et son marché')}
+      ${lab(4, 87, 'Maison')}${lab(60, 77, 'Village')}${lab(36, 6, 'Forêt · fermée')}</div><!--/tete-->
+    <div class="sec">Mission du jour</div>${mis}${hist}${coll}`;
+}
+let misBoost = true;
+
+function viewMarche(snap){
+  const groups = {}; S.bag.forEach(b => (groups[b.k] = groups[b.k] || []).push(b));
+  const keys = Object.keys(groups).sort((a, b) => TK[b].v - TK[a].v);
+  const total = S.bag.reduce((a, b) => a + TK[b.k].v, 0);
+  const sell = keys.length ? keys.map(k => { const x = TK[k], n = groups[k].length;
+      return `<div class="row shop-row">${pix(x.g, 4)}<div class="grow col"><span class="name">${x.name}${n > 1 ? ` × ${n}` : ''}</span><span class="small" style="color:${RARE[x.r].c}">${RARE[x.r].n} · ${x.v} or pièce</span></div>
+        <div class="col" style="gap:4px"><button class="btn sm" data-act="sell" data-k="${k}">Vendre 1</button>${n > 1 ? `<button class="btn sm ghost" data-act="sellAll" data-k="${k}">Tout (${n * x.v})</button>` : ''}</div></div>`; }).join('')
+    + `<button class="btn sm pri" data-act="sellBag">Tout vendre · ${total} or</button>`
+    : `<div class="muted small">Ton sac est vide. Pars en mission depuis la map pour rapporter des breloques.</div>`;
+  const buyBtn = (k, price, label = 'Acheter') => S.gold >= price ? `<button class="btn sm pri" data-act="buy" data-k="${k}">${label}</button>` : `<span class="muted small" style="text-align:right">Il manque<br>${price - S.gold} or</span>`;
+  const row = (icon, name, desc, price, right) => `<div class="row shop-row">${icon}<div class="grow col"><span class="name">${name}</span><span class="muted small">${desc}</span><span class="small">${orTxt(price)}</span></div>${right}</div>`;
+  const objets = SHOP.filter(o => o.kind === 'conso' || o.kind === 'perm').map(o => row(pix(o.g, 4), o.name, o.desc + (o.kind === 'conso' && owned(o.k) ? ` Tu en as ${owned(o.k)}.` : ''), o.price,
+      o.kind === 'perm' && owned(o.k) ? '<span class="ttl" style="color:var(--vit)">✓</span>' : buyBtn(o.k, o.price))).join('');
+  const tenues = shopTenues().map(i => row(`<div class="sw" style="pointer-events:none">${avatarSVG(2, 34, Object.assign({}, OUTFIT0, S.outfit, {[i.part]: i.v}))}</div>`, i.label, 'Pour ta garde-robe (Fiche).', i.shop,
+      owned('w:' + i.v) ? '<span class="ttl" style="color:var(--vit)">✓</span>' : buyBtn('w:' + i.v, i.shop))).join('');
+  const decos = SHOP.filter(o => o.kind === 'deco').map(o => row(pix(o.g, 4), o.name, o.desc, o.price, owned(o.k) ? '<span class="ttl" style="color:var(--vit)">✓</span>' : buyBtn(o.k, o.price))).join('');
+  const titres = SHOP.filter(o => o.kind === 'titre').map(o => { const k = o.k.slice(2), on = S.title === k;
+    return row('', `« ${o.title} »`, 'S\'affiche sous ton nom, sur la Fiche.', o.price,
+      owned(o.k) ? `<button class="btn sm ${on ? '' : 'pri'}" data-act="wearTitle" data-k="${k}">${on ? 'Retirer' : 'Porter'}</button>` : buyBtn(o.k, o.price)); }).join('');
+  return `<a class="back" href="#map">‹ Map</a>
+    <div class="row"><div class="grow"><div class="ttl big">Le marché</div><div class="muted small">Vends tes breloques, achète de quoi voyager.</div></div><span class="ttl">${orTxt(S.gold)}</span></div><!--/tete-->
+    <div class="sec">Vendre</div><div class="win flat">${sell}</div>
+    <div class="sec">Objets de voyage</div><div class="win flat">${objets}</div>
+    <div class="sec">Tenues</div><div class="win flat">${tenues}</div>
+    <div class="sec">Décorations de cabane</div><div class="win flat">${decos}</div>
+    <div class="sec">Titres</div><div class="win flat">${titres}</div>`;
+}
+const SHOP_ACTS = {
+  foret(){ toast('La forêt est fermée… pour l\'instant.'); },
+  misBoost(){ misBoost = !misBoost; },
+  misGo(el){ const t = today(), M = misDay(t), o = M.offers[+el.dataset.i]; if (M.pick != null || !misOpen() || !o) return;
+    const boost = misBoost && owned('boussole') > 0, pc = chanceOf(o.lvl, persoMis(), t, boost);
+    if (!sure(el, `Partir pour « ${MK[o.t].name} » (niveau ${o.lvl}) ? Chance actuelle : ${pc} %${boost ? ', boussole comprise' : ''}. Tu ne pourras plus changer de mission aujourd'hui.`, 'Oui, partir')) return;
+    M.pick = +el.dataset.i; M.L = persoMis(); M.boost = boost; if (boost) S.owned.boussole--; toast(`En route ! Retour à ${MIS_RETOUR} h.`); },
+  misReroll(el){ const t = today(), M = misDay(t); if (M.pick != null || !(owned('lanterne') > 0)) return;
+    if (!sure(el, 'Allumer une lanterne pour relancer les 3 missions du jour ?', 'Oui, relancer')) return;
+    S.owned.lanterne--; M.salt++; M.offers = misOffers(t, M.salt); toast('Trois nouvelles missions !'); },
+  sell(el){ const i = S.bag.findIndex(b => b.k === el.dataset.k); if (i < 0) return; S.gold += TK[el.dataset.k].v; S.bag.splice(i, 1); toast(`+${TK[el.dataset.k].v} or`); },
+  sellAll(el){ const k = el.dataset.k, n = S.bag.filter(b => b.k === k).length;
+    if (!sure(el, `Vendre tes ${n} ${TK[k].name} pour ${n * TK[k].v} or ?`, 'Oui, vendre')) return;
+    S.bag = S.bag.filter(b => b.k !== k); S.gold += n * TK[k].v; toast(`+${n * TK[k].v} or`); },
+  sellBag(el){ const sum = S.bag.reduce((a, b) => a + TK[b.k].v, 0);
+    if (!sure(el, `Vendre tout ton sac (${S.bag.length} breloques) pour ${sum} or ?`, 'Oui, tout vendre')) return;
+    S.bag = []; S.gold += sum; toast(`+${sum} or`); },
+  buy(el){ const k = el.dataset.k, ten = k.startsWith('w:') && shopTenues().find(i => 'w:' + i.v === k), o = SK[k] || (ten && {name: ten.label, price: ten.shop, kind:'tenue'});
+    if (!o || S.gold < o.price || (o.kind !== 'conso' && owned(k))) return;
+    if (!sure(el, `Acheter « ${o.name} » pour ${o.price} or ? Il te restera ${S.gold - o.price} or.`, 'Oui, acheter')) return;
+    S.gold -= o.price; S.owned = S.owned || {};
+    if (o.kind === 'conso') S.owned[k] = (S.owned[k] || 0) + 1; else S.owned[k] = true;
+    if (o.kind === 'titre' && !S.title) S.title = k.slice(2);
+    toast(o.kind === 'deco' || k === 'chat' ? `${o.name} : va voir ta cabane !` : o.kind === 'tenue' ? `${o.name} : dans ta garde-robe` : `${o.name} acheté !`); },
+  wearTitle(el){ const k = el.dataset.k; if (!owned('t:' + k)) return; S.title = S.title === k ? '' : k; },
+};
+
 /* ================= Rendu et routage ================= */
-const VIEWS = {jour:viewJour, fiche:viewFiche, force:viewForce, savoir:viewSavoir, sagesse:viewSagesse, strategie:viewStrategie, vitalite:viewVitalite, reglages:viewReglages, cabane:viewCabane};
-const TABS = [['jour','Quêtes'],['fiche','Fiche']];
+const VIEWS = {jour:viewJour, fiche:viewFiche, force:viewForce, savoir:viewSavoir, sagesse:viewSagesse, strategie:viewStrategie, vitalite:viewVitalite, reglages:viewReglages, cabane:viewCabane, map:viewMap, marche:viewMarche};
+const TABS = [['jour','Quêtes'],['map','Map'],['fiche','Fiche']];
 // Petite main de curseur RPG devant l'onglet actif
 const HAND = (() => { const g = ['Xo...','Xoo..','Xooo.','Xoooo','Xooo.','Xoo..','Xo...']; let r = '';   // petit curseur de menu, cuivre doré
   g.forEach((row, y) => [...row].forEach((c, x) => { if (c !== '.') r += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${c === 'X' ? '#8a5a2b' : '#d9a35a'}"/>`; }));
@@ -1066,6 +1272,7 @@ function render(){
   applyTheme();
   const snap = snapshot(), r = route();
   persoLvl = snap.perso;
+  if (resolveMissions()) save();
   document.body.classList.toggle('has-scene', r === 'jour' || r === 'fiche'); document.body.dataset.route = r;
   const y = scroller().scrollTop;
   let html = VIEWS[r](snap, routeArg());
@@ -1076,9 +1283,12 @@ function render(){
   document.documentElement.classList.toggle('locked', cut > 0 || r === 'jour' || r === 'fiche');
   document.getElementById('app').innerHTML = html;
   drawWorld(r, snap);
-  if (r === 'cabane'){ const cv = document.getElementById('cabcv'); if (cv && typeof cabinInterior === 'function') cabinInterior(cv, cabItems(snap.perso), skyMood()); }
-  const parent = {force:'fiche', savoir:'fiche', sagesse:'fiche', strategie:'fiche', vitalite:'fiche', reglages:'fiche', cabane:'fiche'}[r] || r;
-  document.getElementById('tabs').innerHTML = TABS.map(([k,l]) => `<a href="#${k}" class="${k===parent?'on':''}">${k===parent?HAND:''}${l}</a>`).join('');
+  if (r === 'cabane'){ const cv = document.getElementById('cabcv'); if (cv && typeof cabinInterior === 'function') cabinInterior(cv, Object.assign(decoItems(), cabItems(snap.perso)), skyMood()); }
+  const parent = {force:'fiche', savoir:'fiche', sagesse:'fiche', strategie:'fiche', vitalite:'fiche', reglages:'fiche', cabane:'fiche', marche:'map'}[r] || r;
+  const misNew = Object.values(S.mis || {}).some(M => M.res && !M.res.seen);
+  if (r === 'map') for (const d in S.mis || {}) if (S.mis[d].res) S.mis[d].res.seen = true;
+  if (r === 'map'){ save(); const cv = document.getElementById('mapcv'); if (cv && typeof mapScene === 'function') mapScene(cv, skyMood()); }
+  document.getElementById('tabs').innerHTML = TABS.map(([k,l]) => `<a href="#${k}" class="${k===parent?'on':''}">${k===parent?HAND:''}${l}${k === 'map' && misNew && r !== 'map' ? '<b class="mdot"></b>' : ''}</a>`).join('');
   if (render.keepScroll) scroller().scrollTop = y; render.keepScroll = false;
   // Montée de niveau ?
   if (lastLevels){ for (const s of STATS) if (s.k !== 'vit' && snap.lv[s.k].lvl > lastLevels[s.k]) toast(`★ ${s.name} niveau ${snap.lv[s.k].lvl} ! ★`, 'lvl', 4000); }
@@ -1106,7 +1316,7 @@ function feedback(before){
 document.addEventListener('click', e => {
   if (e.target.closest('nav.tabs a')) play('onglet');
   else if (e.target.closest('a.stat-link')) play('attribut');
-  else if (e.target.closest('a.cab-hit')) play('cabane');
+  else if (e.target.closest('a.cab-hit') || e.target.closest('a.map-hot[href="#cabane"]')) play('cabane');
 }, true);
 let toastT;
 function toast(msg, cls='', ms=2200){
@@ -1254,6 +1464,7 @@ const ACTS = {
   },
   reset(el){ if (sure(el, 'Tout effacer ? Toutes tes données partent, sans retour. Exporte une sauvegarde avant si tu veux la garder.', 'Oui, tout effacer')) { S = blank(); lastLevels = null; } },
 };
+Object.assign(ACTS, SHOP_ACTS);
 /* Fenêtre de confirmation (style de l'appli) : Oui en rouge, Non en vert */
 function sure(el, msg, yes = 'Oui, supprimer'){
   if (el && el._ok) { el._ok = false; return true; }   // deuxième passage, après « Oui »

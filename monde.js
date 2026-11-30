@@ -264,6 +264,23 @@ function cabinInterior(canvas, items, mood){
     px(ctx, bx + 19, by - 16, bw - 24, 1, dim('#d9505a'));
     px(ctx, bx + 5, by - 6, 2, 6, '#3a2210'); px(ctx, bx + bw - 7, by - 6, 2, 6, '#3a2210');          // pieds
   }
+  if (items.tapis){   // tapis tressé au centre
+    const tx = 52, ty = fy + 8; px(ctx, tx, ty, 44, 10, '#8a2e20'); px(ctx, tx + 2, ty + 2, 40, 6, '#c9603a');
+    for (let x = tx + 4; x < tx + 40; x += 6) px(ctx, x, ty + 4, 3, 2, '#f2c94c'); px(ctx, tx - 2, ty + 3, 2, 4, '#f3ecd8'); px(ctx, tx + 44, ty + 3, 2, 4, '#f3ecd8');
+  }
+  if (items.tableau){   // petit tableau (paysage) au-dessus du lit
+    const x0 = 24, y0 = 16; px(ctx, x0 - 2, y0 - 2, 26, 18, '#b8862e'); px(ctx, x0, y0, 22, 14, '#9cd1f9');
+    px(ctx, x0, y0 + 9, 22, 5, '#5fa04e'); px(ctx, x0 + 4, y0 + 4, 6, 5, '#7c7874'); px(ctx, x0 + 6, y0 + 2, 2, 2, '#f3ecd8'); px(ctx, x0 + 15, y0 + 3, 3, 3, '#ffd23f');
+  }
+  if (items.plante){   // plante en pot à côté de la porte
+    const x0 = 112, y0 = fy - 1; px(ctx, x0, y0 - 8, 9, 8, '#a85a1a'); px(ctx, x0 - 1, y0 - 9, 11, 2, '#c97a3a');
+    px(ctx, x0 + 4, y0 - 20, 1, 12, '#2f6b3a'); px(ctx, x0, y0 - 18, 4, 3, '#5fa04e'); px(ctx, x0 + 5, y0 - 22, 4, 3, '#5fa04e'); px(ctx, x0 + 1, y0 - 13, 3, 3, '#3f8a3a'); px(ctx, x0 + 5, y0 - 15, 4, 3, '#3f8a3a');
+  }
+  if (items.chat){   // le chat roux dort sur le tapis (ou par terre)
+    const x0 = 70, y0 = fy + 13; px(ctx, x0, y0 - 5, 12, 5, '#e08a2a'); px(ctx, x0 + 10, y0 - 7, 5, 5, '#e08a2a'); px(ctx, x0 + 10, y0 - 9, 1, 2, '#e08a2a'); px(ctx, x0 + 14, y0 - 9, 1, 2, '#e08a2a');
+    px(ctx, x0 + 11, y0 - 5, 1, 1, '#1a1222'); px(ctx, x0 + 13, y0 - 5, 1, 1, '#1a1222'); px(ctx, x0 - 3, y0 - 2, 4, 2, '#e08a2a'); for (let x = x0 + 2; x < x0 + 10; x += 3) px(ctx, x, y0 - 4, 1, 3, '#a85a1a');
+    px(ctx, x0 + 16, y0 - 12, 1, 1, '#f3ecd8'); px(ctx, x0 + 18, y0 - 14, 2, 1, '#f3ecd8');   // z z
+  }
   if (items.bureau){   // bureau entre la fenêtre et la porte : plateau, pieds, chaise, livre ouvert, plume, bougie
     const x0 = 97, top = fy - 2;
     px(ctx, x0 + 2, top - 14, 2, 14, '#4a2c16'); px(ctx, x0 + 22, top - 14, 2, 14, '#4a2c16');          // pieds
@@ -276,4 +293,30 @@ function cabinInterior(canvas, items, mood){
     px(ctx, x0 + 21, top - 26, 1, 3, night ? '#ffd23f' : '#ffb070'); if (night){ ctx.fillStyle = 'rgba(255,200,90,.16)'; ctx.fillRect(x0 + 8, top - 40, 28, 28); }
     px(ctx, x0 - 8, top - 22, 3, 22, '#5a3418'); px(ctx, x0 - 8, top - 10, 9, 2, '#6e4220'); px(ctx, x0 - 7, top - 8, 2, 8, '#4a2c16'); px(ctx, x0 - 1, top - 8, 2, 8, '#4a2c16');   // chaise
   }
+}
+
+// ---------- La map (v2.2) : vue de loin, la maison, le village, la forêt fermée ----------
+function mapScene(canvas, mood){
+  const W = canvas.width, H = canvas.height, ctx = canvas.getContext('2d'), night = mood === 'nuit', N = tintOf(mood), B = BIOMES.prairie, r = seeded('map');
+  px(ctx, 0, 0, W, H, N('#6fb35a'));
+  for (let i = 0; i < 260; i++) px(ctx, Math.floor(r() * W), Math.floor(r() * H), 1, 1, N(r() < .5 ? '#5fa04e' : '#86c46a'));
+  for (let i = 0; i < 40; i++) px(ctx, Math.floor(r() * W), Math.floor(r() * H), 1, 1, N(['#ffd23f', '#ff8fb0', '#f3ecd8'][i % 3]));
+  // rivière qui descend en serpentant
+  for (let y = 0; y < H; y++){ const x = Math.round(W * .52 + 7 * Math.sin(y / 9)); px(ctx, x, y, 6, 1, N('#4fa3e0')); px(ctx, x + 1, y, 2, 1, N('#8fd0ff')); }
+  // forêt fermée : bande dense en haut et à droite
+  const tree = (x, y, c) => { px(ctx, x - 3, y - 6, 7, 5, N(c)); px(ctx, x - 2, y - 8, 5, 2, N(c)); px(ctx, x - 1, y - 9, 3, 1, N(c)); px(ctx, x, y - 1, 1, 2, N('#5a3418')); px(ctx, x - 3, y - 2, 7, 1, N(mix(c, '#000000', .3))); };
+  for (let y = 4; y < 30; y += 5) for (let x = (y / 5 % 2) * 4; x < W; x += 8) if (r() < .92) tree(x + Math.floor(r() * 3), y + 6, r() < .5 ? '#2f6b3a' : '#24552e');
+  for (let y = 30; y < H; y += 6) for (let x = W - 26 + (y / 6 % 2) * 4; x < W + 4; x += 8) tree(x, y + 6, r() < .5 ? '#2f6b3a' : '#24552e');
+  // chemin de terre de la maison au village, avec un petit pont
+  const path = [[30, 78], [44, 74], [58, 72], [72, 70], [86, 68], [100, 66], [112, 62]];
+  for (let i = 0; i < path.length - 1; i++){ const [x0, y0] = path[i], [x1, y1] = path[i + 1]; for (let t = 0; t <= 1; t += .05){ const x = Math.round(x0 + (x1 - x0) * t), y = Math.round(y0 + (y1 - y0) * t); px(ctx, x, y, 3, 3, N('#c9a06a')); } }
+  const bx = Math.round(W * .52 + 7 * Math.sin(70 / 9)) - 2; px(ctx, bx, 68, 10, 4, N('#8a5630')); px(ctx, bx, 68, 10, 1, N('#a8703e'));
+  // la maison (ta cabane)
+  drawHome(ctx, 26, 80, 0, night, N);
+  // le village : quelques maisons, un puits, l'étal du marché
+  const house = (x, y, w, h, roof) => { px(ctx, x, y - h, w, h, N('#d9c8a0')); px(ctx, x, y - h, w, 1, N('#b8a680')); for (let i = 0; i < 4; i++) px(ctx, x - 1 + i, y - h - 1 - i, w + 2 - 2 * i, 1, N(roof)); px(ctx, x + Math.floor(w / 2) - 1, y - 3, 2, 3, N('#5a3418')); px(ctx, x + 1, y - h + 2, 2, 2, night ? '#ffd98a' : N('#7fc8f0')); };
+  house(104, 58, 9, 7, '#b8432e'); house(118, 56, 10, 8, '#8a4a9a'); house(110, 70, 9, 6, '#3a6ab8'); house(124, 68, 8, 6, '#b8432e');
+  px(ctx, 121, 61, 4, 3, N('#8a8a8a')); px(ctx, 122, 60, 2, 1, N('#4fa3e0'));   // puits
+  px(ctx, 96, 64, 8, 1, N('#c8323a')); px(ctx, 96, 65, 8, 1, N('#f3ecd8')); px(ctx, 96, 66, 8, 3, N('#8a5630'));   // étal du marché
+  if (night){ ctx.fillStyle = 'rgba(10,10,40,.18)'; ctx.fillRect(0, 0, W, H); }
 }
