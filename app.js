@@ -381,15 +381,7 @@ function avatarSVG(stage, px, outfit = S.outfit || {}, pose = '', tier = curTier
   sym(2, 3, 2); sym(3, 3, 2); span(4, 12, 12, 2); span(4, 19, 19, 2);
   // visage selon le tier : 34 bouche, 35 dents, 36 cernes
   const tired = tier === 'C';
-  if (pose === 'yawn'){ span(5, 13, 14, 36); span(5, 17, 18, 36); span(6, 15, 16, 34); span(7, 15, 16, 34); }   // C : bâillement
-  else {
-    if (tired){ span(4, 13, 14, 36); span(4, 17, 18, 36); g[5][14] = 2; g[5][17] = 2; g[6][14] = 36; g[6][17] = 36; }   // paupières lourdes, cernes
-    else { g[5][14] = 2; g[5][17] = 2; }
-    if (pose === 'wink'){ g[5][14] = 1; g[5][13] = 1; span(5, 13, 14, 2); if (!tired) g[5][17] = 2; }   // clin d'œil
-    if (tier === 'S'){ g[6][14] = 34; g[6][17] = 34; span(7, 14, 17, 34); span(7, 15, 16, 35); }   // grand sourire
-    else if (tier === 'A'){ g[6][14] = 34; g[6][17] = 34; span(7, 15, 16, 34); }               // sourire
-    else span(7, 15, 16, 34);                                                                    // neutre (B, C)
-  }
+  // (v2.3 : le visage est dessiné plus bas, en résolution fine)
   sym(9, 1 + (s >= 4 ? 1 : 0), 1);
   for (let y = 10; y <= 19; y++){ const t = (y-10)/9; sym(y, Math.round(sh + (wa - sh)*t*t) + (tier === 'S' && y >= 11 && y <= 13 ? 1 : 0), 6); }   // S : torse bombé
   if (tier === 'C'){ g[10][16-sh] = 0; g[10][15+sh] = 0; }   // C : épaules tombantes
@@ -439,11 +431,19 @@ function avatarSVG(stage, px, outfit = S.outfit || {}, pose = '', tier = curTier
     const isHead = c => c === 1 || c === 2 || c === 34 || c === 36 || (c >= 20 && c !== 26 && c !== 27 && c !== 28 && c !== 29);
     for (let y = 9; y >= 0; y--) for (let x = 8; x <= 23; x++) if (isHead(g[y][x])) { g[y+1][x] = g[y][x]; g[y][x] = 0; }
   }
-  const out = g.map(r => r.slice());
+  // v2.3 : résolution fine. Le dessin est agrandi ×2 en arrondissant les diagonales (Scale2x), puis contour fin d'1 pixel.
+  const W2 = W * 2, H2 = H * 2, at = (x, y) => (y < 0 || y >= H || x < 0 || x >= W) ? 0 : g[y][x];
+  const out = Array.from({length: H2}, () => Array(W2).fill(0));
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++){
-    if (g[y][x]) continue;
-    if ([[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy]) => g[y+dy]?.[x+dx] > 0)) out[y][x] = 9;
+    const P = g[y][x], A = at(x, y - 1), B = at(x + 1, y), C = at(x - 1, y), D = at(x, y + 1);
+    let e1 = P, e2 = P, e3 = P, e4 = P;
+    if (C === A && C !== D && A !== B) e1 = A; if (A === B && A !== C && B !== D) e2 = B; if (D === C && D !== B && C !== A) e3 = C; if (B === D && B !== A && D !== C) e4 = D;
+    out[2*y][2*x] = e1; out[2*y][2*x+1] = e2; out[2*y+1][2*x] = e3; out[2*y+1][2*x+1] = e4;
   }
+  const fo = (x, y) => (y < 0 || y >= H2 || x < 0 || x >= W2) ? 0 : out[y][x];
+  const edge = [];
+  for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) if (!out[y][x] && (fo(x+1, y) > 0 || fo(x-1, y) > 0 || fo(x, y+1) > 0 || fo(x, y-1) > 0)) edge.push([x, y]);
+  edge.forEach(([x, y]) => out[y][x] = 9);
   const SKIN = '#f2c79a', SKD = '#d39a6a';
   const COL = {1:SKIN, 2:'#4a2e1a', 3:bot.c, 4:SKD, 5:it.shoes.c || '#f5f1e6', 6:SKIN, 7:SKIN, 8:SKIN, 9:'#0d1230', 10:SKIN, 11:SKD, 12:SKIN,
     20:'#ff5d5d', 21:'#f5f1e6', 22:'#8a5a2b', 23:'#ffd23f', 24:'#ff3b5c', 25:'#111111', 26:'#4fc3ff', 27:'#f5f1e6', 28:'#e0a800', 29:'#c0392b', 30:'#4a2e1a', 31:'#4fc3ff', 32:'#3a3f5c', 33:'#bfe3ff'};
@@ -452,13 +452,60 @@ function avatarSVG(stage, px, outfit = S.outfit || {}, pose = '', tier = curTier
   if (isLong) COL[8] = top.c;
   if (bot.v.startsWith('pant') || bot.v === 'stripe'){ COL[10] = bot.c; COL[11] = shade(bot.c); }
   COL[34] = '#7a2b2b'; COL[35] = '#f5f1e6'; COL[36] = '#b98a7a';
+  COL[9] = '#1a1222';
+  // Visage en résolution fine (yeux avec reflet, sourcils, nez, bouche fine) : posé seulement sur la peau
+  const FACE = {e:'#2a1a12', g:'#fff7e6', b:'#4a2e1a', n:SKD, m:'#a8584a', M:'#7a2b2b', t:'#f5f1e6', c:'#b98a7a', l:'#c88a6a'};
+  const dy = tired ? 2 : 0, F = (x, y, k) => { if (out[y + dy] && out[y + dy][x] === 1) out[y + dy][x] = 'f' + k; };
+  if (pose === 'yawn'){ [28,29,34,35].forEach(x => F(x, 11, 'e')); [27,28,29,30,33,34,35,36].forEach(x => F(x, 10, 'l')); for (let y = 13; y <= 16; y++) for (let x = 30; x <= 33; x++) F(x, y, (y === 13 || y === 16) && (x === 30 || x === 33) ? 'm' : 'M'); }
+  else {
+    const eye = (x0, closed) => { if (closed){ [x0 - 1, x0, x0 + 1].forEach(x => F(x, 11, 'e')); return; }
+      if (tired){ F(x0, 11, 'e'); F(x0 + 1, 11, 'e'); F(x0, 10, 'l'); F(x0 + 1, 10, 'l'); F(x0, 12, 'c'); F(x0 + 1, 12, 'c'); }
+      else { F(x0, 10, 'e'); F(x0 + 1, 10, 'g'); F(x0, 11, 'e'); F(x0 + 1, 11, 'e'); } };
+    eye(28, pose === 'wink'); eye(34, false);
+    if (!tired){ [27, 28, 29].forEach(x => F(x, 8, 'b')); [34, 35, 36].forEach(x => F(x, 8, 'b')); }
+    F(32, 12, 'n'); F(32, 13, 'n');
+    if (tier === 'S'){ F(29, 14, 'M'); F(34, 14, 'M'); for (let x = 30; x <= 33; x++){ F(x, 14, 't'); F(x, 15, 'M'); } }
+    else if (tier === 'A'){ F(29, 14, 'm'); F(34, 14, 'm'); for (let x = 30; x <= 33; x++) F(x, 15, 'm'); }
+    else for (let x = 30; x <= 33; x++) F(x, 15, 'm');
+  }
+  for (const k in FACE) COL['f' + k] = FACE[k];
+  // Détails fins : traits de muscles et jambes affinés, ourlets, col, poignets, ceinture du bas, semelles
+  const O = (x, y) => (out[y] || [])[x];
+  for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++){
+    const c = out[y][x];
+    if (c === 4 && O(x, y - 1) === 4) out[y][x] = O(x, y - 2) === 4 ? 4 : (isTee || isLong ? 6 : 6);
+    else if (c === 11 && x % 2 === 1) out[y][x] = 10;
+  }
+  for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++){
+    const c = out[y][x], up = O(x, y - 1), dn = O(x, y + 1);
+    if (c === 5 && (dn === 9 || dn === 0)) out[y][x] = 'D5';                                   // semelle
+    else if (c === 3 && up !== 3 && up !== 'D3' && up !== 9) out[y][x] = 'D3';                  // ceinture du short / pantalon
+    else if (c === 10 && (dn === 5) && bot.v.startsWith('pant')) out[y][x] = 'D10';             // ourlet du pantalon
+    else if ((isTee || isLong) && c === 6 && dn === 3) out[y][x] = 'D6';                        // bas du haut
+    else if ((isTee || isLong) && c === 6 && up === 1) out[y][x] = 'D6';                        // col
+    else if (isTee && c === 7 && dn === 8) out[y][x] = 'D7';                                    // manche courte
+    else if (isLong && c === 8 && (dn === 12 || O(x, y + 2) === 12)) out[y][x] = 'D8';         // poignets côtelés
+  }
+  for (const n of [3, 5, 6, 7, 8, 10]) COL['D' + n] = mix(COL[n], '#000000', .25);
+  // Volume : lumière venant de la gauche et du haut, ombre à droite, bras séparés du torse par une ombre
+  const ARMS = new Set([7, 8, 12]), LIGHT = new Set([1, 3, 5, 6, 7, 8, 10, 12, 20, 21, 22, 23, 26, 28, 29]);
   let r = '';
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (out[y][x]) r += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${COL[out[y][x]]}"/>`;
+  for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++){
+    const c = out[y][x]; if (!c) continue; let col = COL[c];
+    if (c !== 9 && LIGHT.has(c)){
+      const L = out[y][x-1], R = out[y][x+1], U = (out[y-1] || [])[x];
+      if (L === 9 || L === 0) col = mix(col, '#ffffff', .2);
+      else if (R === 9 || R === 0) col = mix(col, '#000000', .22);
+      else if (U === 9) col = mix(col, '#ffffff', .12);
+      if (ARMS.has(c) && (L === 6 || R === 6 || L === 4 || R === 4)) col = mix(COL[c], '#000000', .2);
+    }
+    r += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${col}"/>`;
+  }
   if (tier === 'S'){   // S : éclats qui brillent de temps en temps
-    const spk = (x, y, d) => `<g class="spk" style="animation-delay:${d}s"><rect x="${x}" y="${y-1}" width="1" height="3" fill="#ffd23f"/><rect x="${x-1}" y="${y}" width="3" height="1" fill="#ffd23f"/></g>`;
+    const spk = (x, y, d) => `<g class="spk" style="animation-delay:${d}s"><rect x="${2*x}" y="${2*y-2}" width="1" height="5" fill="#ffd23f"/><rect x="${2*x-2}" y="${2*y}" width="5" height="1" fill="#ffd23f"/><rect x="${2*x}" y="${2*y}" width="1" height="1" fill="#fff7d0"/></g>`;
     r += spk(3, 4, 0) + spk(28, 9, 1.3) + spk(4, 26, 2.6) + (pose ? spk(27, 22, .4) + spk(2, 14, .9) : '');
   }
-  return `<div class="avatar"><svg width="${px}" height="${px*H/W}" viewBox="0 0 ${W} ${H}">${r}</svg></div>`;
+  return `<div class="avatar"><svg width="${px}" height="${px*H/W}" viewBox="0 0 ${W2} ${H2}" shape-rendering="crispEdges">${r}</svg></div>`;
 }
 let wardOpen = false;
 document.addEventListener('toggle', e => {
@@ -538,13 +585,13 @@ const doneToday = () => S.workouts.find(w => w.date === today());
 // Petite gourde en cuir, pixel art
 const FLASK = (() => { const g = ['..XXX..','..XcX..','..XXX..','.XoooX.','XoohooX','XoohooX','XooooOX','XoooOOX','.XXXXX.'];
   const col = {X:'#1a1222', c:'#d9a35a', o:'#9a6234', h:'#c98a4a', O:'#6e4220'}; let r = '';
-  g.forEach((row, y) => [...row].forEach((ch, x) => { if (col[ch]) r += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${col[ch]}"/>`; }));
-  return `<svg width="21" height="27" viewBox="0 0 7 9" style="shape-rendering:crispEdges;flex:0 0 auto" aria-hidden="true">${r}</svg>`; })();
+  for (const [x, y, c] of refine(g, col)) r += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${c}"/>`;
+  return `<svg width="21" height="27" viewBox="0 0 14 18" style="shape-rendering:crispEdges;flex:0 0 auto" aria-hidden="true">${r}</svg>`; })();
 // Petit sentier de terre qui serpente dans l'herbe, pixel art
 const PATH = (() => { const g = ['GGGGdGG','GGGddGG','GGddGgG','GddGGGG','GdddGGG','GGgddGG','GGGGddG','GgGGddG','GGGddGG'];
   const col = {G:'#3f7a3a', g:'#5fa04e', d:'#c9a06a'}; let r = '';
-  g.forEach((row, y) => [...row].forEach((ch, x) => { r += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${col[ch]}"/>`; }));
-  return `<svg width="21" height="27" viewBox="0 0 7 9" style="shape-rendering:crispEdges;flex:0 0 auto;outline:1px solid #1a1222" aria-hidden="true">${r}</svg>`; })();
+  for (const [x, y, c] of refine(g, col)) r += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${c}"/>`;
+  return `<svg width="21" height="27" viewBox="0 0 14 18" style="shape-rendering:crispEdges;flex:0 0 auto;outline:1px solid #1a1222" aria-hidden="true">${r}</svg>`; })();
 const runRow = (i, on) => `<div class="row">${check(on, 'run', `data-i="${i}"`)}${PATH}<span class="grow">Course ${i ? 'après' : 'avant'} la séance</span><span class="xp">+${RULES.course}</span></div>`;
 const bonusXP = w => (w.prot ? RULES.proteine : 0) + (SESS.some(x => x[0] === w.type) && w.run ? (w.run[0] ? RULES.course : 0) + (w.run[1] ? RULES.course : 0) : 0);
 const protRow = on => `<div class="row">${check(on, 'prot')}${FLASK}<span class="grow">Boisson protéinée après la séance</span><span class="xp">+${RULES.proteine}</span></div>`;
@@ -642,7 +689,8 @@ function drawWorld(r, snap){
   const show = r === 'jour' || r === 'fiche';
   const nav = document.getElementById('tabs'); if (nav) document.body.style.setProperty('--nav', nav.offsetHeight + 'px');
   if (!show){ box.innerHTML = ''; return; }
-  const W = r === 'jour' ? Math.min(190, Math.round(Math.min(innerWidth, 560) / 3)) : Math.min(280, Math.round(Math.min(innerWidth, 560) / 2)), H = r === 'jour' ? 64 : 76, LIFT = 0;
+  // v2.3 : résolution fine (≈ 1,1 à 1,5 pt par pixel au lieu de 2 à 3)
+  const W = r === 'jour' ? Math.min(380, Math.round(Math.min(innerWidth, 560) / 1.5)) : Math.min(560, Math.round(Math.min(innerWidth, 560) / 1)), H = r === 'jour' ? 128 : 152, LIFT = 0;
   box.className = r === 'jour' ? 'land' : 'home';
   box.innerHTML = `<canvas width="${W}" height="${H}"></canvas><div class="sc-over"></div>`;
   const cv = box.querySelector('canvas'), over = box.querySelector('.sc-over');
@@ -651,10 +699,10 @@ function drawWorld(r, snap){
   if (r === 'jour'){
     const w = landscape(cv, today(), mood, LIFT), n = dailyDone(), GH = H - LIFT;
     const fx = Math.round(w.fireX * W);
-    if (w.fire) drawFire(cv.getContext('2d'), fx, GH - 4, 0);
+    if (w.fire) drawFire(cv.getContext('2d'), fx, GH - 8, 0);
     const scale = box.clientWidth / W;
-    const avX = w.fire ? (fx - 14) * scale : box.clientWidth * .44;
-    const avW = Math.min(70, box.clientWidth * .13), avB = Math.round((LIFT + 2) * scale), bubRight = avX + avW + 150 > box.clientWidth;
+    const avX = w.fire ? (fx - 28) * scale : box.clientWidth * .44;
+    const avW = Math.min(70, box.clientWidth * .13), avB = Math.round((LIFT + 4) * scale), bubRight = avX + avW + 150 > box.clientWidth;
     over.innerHTML = `<div class="sc-av" style="left:${Math.round(avX)}px;bottom:${avB}px">${avatarSVG(stageOf(snap.lv.for.lvl), 44)}</div>
       ${owned('chat') ? `<div class="sc-cat" style="left:${Math.round(avX - avW * .45)}px;bottom:${avB}px">${pix(SK.chat.g, Math.max(2, Math.round(avW / 26)))}</div>` : ''}
       ${w.fire && mood !== 'jour' ? `<div class="sc-glow" style="left:${Math.round(fx * scale)}px"></div>` : ''}
@@ -665,18 +713,18 @@ function drawWorld(r, snap){
     bubNow.ctx = () => bubbleLine(w, dailyDone(), dailyTotal(), skyMood() === 'nuit', S.name);
     if (bub){ bub.textContent = bubNow(); placeBubble(); }
     clearInterval(drawWorld.fire);
-    if (w.fire) { let t = 0; drawWorld.fire = setInterval(() => { if (!document.hidden && document.contains(cv)) drawFire(cv.getContext('2d'), fx, GH - 4, ++t); }, 450); }
+    if (w.fire) { let t = 0; drawWorld.fire = setInterval(() => { if (!document.hidden && document.contains(cv)) drawFire(cv.getContext('2d'), fx, GH - 8, ++t); }, 450); }
   } else {
     clearInterval(drawWorld.fire);
     const st = homeScene(cv, snap.perso, mood);
     // La liste de la Fiche descend jusqu'au toit de la demeure (le flou fin est juste au-dessus)
-    document.body.style.setProperty('--sh', Math.round(box.clientWidth / W * (14 + HOME_H[st] + 3)) + 'px');
+    document.body.style.setProperty('--sh', Math.round(box.clientWidth / W * (28 + 34 + 6)) + 'px');
     const sc = box.clientWidth / W, newIt = CABANE.some(o => snap.perso >= o.lvl && !(S.cabane || {})[o.k]);
     over.innerHTML = `<div class="sc-place">Ta cabane · touche-la pour entrer${newIt ? ' · ★ nouvel objet' : ''}</div>`;
     // Zone touchable posée sur la cabane (la scène elle-même ne reçoit pas les touches)
     const hit = document.querySelector('.cab-hit');
-    if (hit){ hit.style.left = Math.round(box.getBoundingClientRect().left + (W/2 - 13) * sc) + 'px'; hit.style.width = Math.round(26 * sc) + 'px';
-      hit.style.bottom = `calc(var(--nav, 53px) + ${Math.round(10 * sc)}px)`; hit.style.height = Math.round(21 * sc) + 'px'; }
+    if (hit){ hit.style.left = Math.round(box.getBoundingClientRect().left + (W/2 - 26) * sc) + 'px'; hit.style.width = Math.round(52 * sc) + 'px';
+      hit.style.bottom = `calc(var(--nav, 53px) + ${Math.round(20 * sc)}px)`; hit.style.height = Math.round(42 * sc) + 'px'; }
   }
 }
 // Le ciel change même sans toucher l'écran (aube, jour, crépuscule, nuit)
@@ -847,7 +895,7 @@ function viewCabane(snap){
   const nb = CABANE.filter(o => C[o.k]).length;
   return `<a class="back" href="#fiche">‹ Fiche</a>
    <div class="row"><div class="grow"><div class="ttl big">Ta cabane</div><div class="muted small">${nb ? `${nb} objet${nb>1?'s':''} posé${nb>1?'s':''}` : 'Vide pour l\'instant. Monte de niveau pour la meubler.'}</div></div></div>
-   <div class="cab-room"><canvas id="cabcv" width="160" height="100"></canvas></div><!--/tete-->
+   <div class="cab-room"><canvas id="cabcv" width="320" height="200"></canvas></div><!--/tete-->
    <div class="sec">Mobilier</div><div class="win flat">${items}<div class="muted small" style="margin-top:6px">D'autres objets arriveront avec les prochains niveaux.</div></div>
    <div class="sec">Décorations</div><div class="win flat">${['plante','tapis','tableau','chat'].filter(owned).length ? `<div class="row wrap" style="gap:10px">${['plante','tapis','tableau','chat'].filter(owned).map(k => `<span class="row small" style="gap:6px">${pix(SK[k].g, 3)}${SK[k].name}</span>`).join('')}</div>` : ''}<div class="muted small">Le marché du village vend des décorations, et même un compagnon. <a href="#marche">Aller au marché</a></div></div>
    ${C.lit ? sleepWin() : ''}
@@ -1084,7 +1132,7 @@ function viewReglages(){
      Quête du lendemain réussie : +${RULES.queteDemain} XP. Quêtes principales et secondaires : l'XP et l'attribut que tu choisis (1 à 100 XP). Récompenses : un objet de garde-robe par niveau perso, du 1 au 10.<br>
      Aucune pénalité. Après ${RULES.absenceRetour} jours sans rien, l'XP du jour de reprise compte double.</div></div>
    <button class="btn danger" data-act="reset">Tout effacer</button>
-   <div class="muted small center">Life RPG · prototype v2.3</div>`;
+   <div class="muted small center">Life RPG · prototype v2.4</div>`;
 }
 
 /* ================= v2.2 : la Map, les missions, les breloques, l'or et le marché ================= */
@@ -1295,8 +1343,8 @@ const VIEWS = {jour:viewJour, fiche:viewFiche, force:viewForce, savoir:viewSavoi
 const TABS = [['jour','Quêtes'],['map','Map'],['fiche','Fiche']];
 // Petite main de curseur RPG devant l'onglet actif
 const HAND = (() => { const g = ['Xo...','Xoo..','Xooo.','Xoooo','Xooo.','Xoo..','Xo...']; let r = '';   // petit curseur de menu, cuivre doré
-  g.forEach((row, y) => [...row].forEach((c, x) => { if (c !== '.') r += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${c === 'X' ? '#8a5a2b' : '#d9a35a'}"/>`; }));
-  return `<svg class="hand" width="10" height="14" viewBox="0 0 5 7" aria-hidden="true">${r}</svg>`; })();
+  for (const [x, y, c] of refine(g, {X:'#8a5a2b', o:'#d9a35a'})) r += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${c}"/>`;
+  return `<svg class="hand" width="10" height="14" viewBox="0 0 10 14" aria-hidden="true">${r}</svg>`; })();
 let lastLevels = null;
 function route(){ const r = location.hash.slice(1).split('/')[0]; return VIEWS[r] ? r : 'jour'; }
 const routeArg = () => decodeURIComponent(location.hash.slice(1).split('/')[1] || '');

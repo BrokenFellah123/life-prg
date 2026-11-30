@@ -73,60 +73,58 @@ function drawFire(ctx, x, y, t){
   px(ctx, x, y - 4, 1, 2, '#f6a43a'); px(ctx, x, y - 3, 1, 1, '#ffe9a8');
 }
 
+// v2.3 : paysage du jour en résolution fine (1 pixel ≈ 1,1 pt). Toujours tiré de la date.
+function drawCastleFine(ctx, x, y, c, flag){
+  const cd = mix(c, '#000000', .25), cl = mix(c, '#ffffff', .12);
+  px(ctx, x, y - 12, 18, 12, c); px(ctx, x - 4, y - 18, 6, 18, c); px(ctx, x + 16, y - 18, 6, 18, cd); px(ctx, x + 6, y - 22, 6, 10, c);
+  px(ctx, x - 4, y - 18, 1, 18, cl); px(ctx, x + 6, y - 22, 1, 10, cl);
+  for (const [tx, tw] of [[x - 4, 6], [x + 16, 6], [x + 6, 6]]) for (let k = 0; k < tw; k += 2) px(ctx, tx + k, (tx === x + 6 ? y - 24 : y - 20), 1, 2, c);
+  px(ctx, x + 8, y - 29, 1, 7, cd); px(ctx, x + 9, y - 29, 4, 2, flag);
+  px(ctx, x + 7, y - 6, 4, 6, cd); px(ctx, x - 2, y - 14, 1, 2, cd); px(ctx, x + 18, y - 14, 1, 2, cd);
+}
+function drawFire(ctx, x, y, t){   // feu de camp (résolution fine)
+  px(ctx, x - 7, y - 1, 14, 2, '#5a3418'); px(ctx, x - 6, y - 3, 12, 2, '#8a5a2b'); px(ctx, x - 6, y - 3, 12, 1, '#a8703e');
+  px(ctx, x - 8, y, 3, 1, '#6e6a66'); px(ctx, x + 5, y, 3, 1, '#6e6a66');
+  const f = t % 2, fl = [[-3, 4, 5, '#d9472b'], [-2, 7 + f, 4, '#e8602b'], [-1, 10 + f * 2, 2, '#f6a43a'], [0, 6 - f, 1, '#ffe9a8']];
+  px(ctx, x - 4, y - 7, 8, 4, '#d9472b'); px(ctx, x - 3, y - 9, 6, 2, '#e8602b');
+  px(ctx, x - 2 + f, y - 12 - f, 2, 4, '#e8602b'); px(ctx, x + 1 - f, y - 11, 2, 3, '#d9472b');
+  px(ctx, x - 2, y - 8, 4, 4, '#f6a43a'); px(ctx, x - 1, y - 10 + f, 2, 3, '#f6a43a'); px(ctx, x - 1, y - 6, 2, 2, '#ffe9a8');
+  if (f) px(ctx, x + 2, y - 15, 1, 1, '#f6a43a'); else px(ctx, x - 3, y - 14, 1, 1, '#f6a43a');
+}
 function landscape(canvas, dateStr, mood, lift = 0){
   const night = mood === 'nuit';
-  const W = canvas.width, H = canvas.height - lift, ctx = canvas.getContext('2d');   // lift : bas de l'image, sous les onglets
+  const W = canvas.width, H = canvas.height - lift, ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, W, canvas.height);
-  const w = dayWorld(dateStr), r = w.r, B = BIOMES[w.biome];
-  const N = tintOf(mood);
-  skyBand(ctx, W, H, mood);
-  sunMoon(ctx, mood, Math.round(W * .84), 8, H, W, 2/3);   // pixels 3× ici contre 2× sur la Fiche
-  // montagnes au loin
-  const far = N(B.far), snow = N('#f4f7ff');
-  let peaks = []; const np = 3 + Math.floor(r() * 3);
-  for (let i = 0; i < np; i++) peaks.push({x: (i + .2 + r() * .6) / np * W, h: 6 + r() * 12});
-  for (let x = 0; x < W; x++){
-    let top = H;
-    for (const p of peaks){ const y = H - 20 - p.h + Math.abs(x - p.x) * .9; if (y < top) top = y; }
-    top = Math.round(top);
-    px(ctx, x, top, 1, H - top, far);
-    if (w.snow) for (const p of peaks){ const pt = H - 20 - p.h; if (p.h > 18 && top < pt + 4) px(ctx, x, top, 1, Math.min(3, pt + 4 - top), snow); }
-  }
-  // château au loin, posé sur une montagne
-  if (w.castle){ const p = peaks[Math.floor(r() * peaks.length)]; drawCastle(ctx, Math.round(p.x) - 4, Math.round(H - 20 - p.h) + 3, N(mix(B.far, '#1b2040', .45)), N('#ff5d5d')); }
+  const w = dayWorld(dateStr), r = w.r, B = BIOMES[w.biome], N = tintOf(mood), r2 = seeded('ciel-' + dateStr);
+  fSky(ctx, W, H, mood, r2, N, false);
+  sunMoon(ctx, mood, Math.round(W * .84), 16, H, W, 4/3, 2);
+  // montagnes au loin (versants éclairés, neige)
+  const fh = fRidge(ctx, W, H - 22, H - 82, 46, r, B.far, mix(B.far, '#ffffff', .25), N, w.snow);
+  if (w.castle){ const cx = Math.round(W * (.2 + r() * .6)); drawCastleFine(ctx, cx, Math.round(fh(cx + 8)) + 6, N(mix(B.far, '#1b2040', .45)), N('#ff5d5d')); }
   // collines
-  const a1 = r() * 6, a2 = r() * 6, mid = N(B.mid), mid2 = N(B.mid2);
-  for (let x = 0; x < W; x++){
-    const y = Math.round(H - 16 - 4 * Math.sin(x / 17 + a1) - 2 * Math.sin(x / 7 + a2));
-    px(ctx, x, y, 1, H - y, mid); px(ctx, x, y + 3, 1, H - y, mid2);
-  }
-  // arbres lointains sur les collines
-  for (let i = 0; i < w.trees; i++){ const x = Math.round(r() * W); drawTree(ctx, x, Math.round(H - 15 - 4 * Math.sin(x / 17 + a1)), 1, B, r() < .5 ? 'pin' : 'rond', night); }
+  const a1 = r() * 6, a2 = r() * 6, hill = x => H - 32 - 8 * Math.sin(x / 34 + a1) - 4 * Math.sin(x / 14 + a2);
+  for (let x = 0; x < W; x++){ const y = Math.round(hill(x)); for (let yy = y; yy < H; yy++) px(ctx, x, yy, 1, 1, N(yy < y + 2 ? mix(B.mid, '#ffffff', .15) : yy < y + 6 ? B.mid : mix(B.mid2, '#1a3a10', Math.min(.3, (yy - y) / 60)))); }
+  for (let i = 0; i < W * 1.2; i++){ const x = Math.floor(r() * W), y = Math.round(hill(x)) + 3 + Math.floor(r() * 14); px(ctx, x, y, 1, 1, N(r() < .5 ? B.mid2 : mix(B.mid, '#ffffff', .1))); }
+  for (let i = 0; i < w.trees; i++){ const x = Math.round(r() * W), y = Math.round(hill(x)) + 3; if (r() < .5) fPine(ctx, x, y, 9 + Math.floor(r() * 5), B.tree, N); else fTree(ctx, x, y, 14 + Math.floor(r() * 5), B.tree, N, r); }
   // sol
-  const g1 = N(B.grass), g2 = N(B.grass2), gy = H - 10;
-  px(ctx, 0, gy, W, H - gy, g1); px(ctx, 0, gy, W, 1, g2);
-  for (let i = 0; i < W / 3; i++) px(ctx, Math.round(r() * W), gy + 1 + Math.floor(r() * 9), 1, 1, g2);
+  const gy = H - 20; fGrass(ctx, 0, gy, W, H - gy, B.grass, r, N); px(ctx, 0, gy, W, 1, N(B.grass2));
   // rivière
   if (w.river){
-    const water = night ? '#24407a' : '#4fa8e0', light = night ? '#6f86c0' : '#bfe6ff';
     let x = Math.round(w.riverX * W);
-    for (let y = H - 15; y < H; y++){
-      const wd = 2 + Math.floor((y - (H - 15)) / 2.2);
-      x += (r() < .5 ? -1 : 1) * (r() < .4 ? 1 : 0);
-      px(ctx, x - Math.floor(wd/2), y, wd, 1, water);
-      if (r() < .35) px(ctx, x - Math.floor(wd/2) + Math.floor(r() * wd), y, Math.min(2, wd), 1, light);
+    for (let y = H - 30; y < H; y++){
+      const wd = 4 + Math.floor((y - (H - 30)) / 2.2);
+      if (y % 2 === 0) x += (r() < .5 ? -1 : 1) * (r() < .5 ? 1 : 0);
+      px(ctx, x - Math.floor(wd / 2) - 1, y, wd + 2, 1, N('#c9b07a'));
+      px(ctx, x - Math.floor(wd / 2), y, wd, 1, night ? '#24407a' : mix('#4fa8e0', '#2a78b8', (y - H + 30) / 30));
+      if (r() < .45) px(ctx, x - Math.floor(wd / 2) + 1 + Math.floor(r() * (wd - 2)), y, Math.min(3, wd - 2), 1, night ? '#6f86c0' : '#bfe6ff');
     }
   }
-  // fleurs
-  if (B.flowers.length) for (let i = 0; i < W / (w.biome === 'fleurs' ? 3 : 8); i++) px(ctx, Math.round(r() * W), gy + 2 + Math.floor(r() * 7), 1, 1, N(B.flowers[Math.floor(r() * B.flowers.length)]));
-  // pierres et arbres proches
-  for (let i = 0; i < w.rocks; i++) drawRock(ctx, Math.round(r() * (W - 6)), H - 2 - Math.floor(r() * 3), 1, night);
+  if (B.flowers.length) fFlowers(ctx, 0, gy + 3, W, H - gy - 6, Math.round(W / (w.biome === 'fleurs' ? 6 : 16)), r, N, B.flowers);
+  for (let i = 0; i < w.rocks; i++) fRock(ctx, Math.round(6 + r() * (W - 12)), H - 3 - Math.floor(r() * 6), 4 + Math.floor(r() * 3), 5 + Math.floor(r() * 3), N, '#8f949e');
   const nearT = Math.floor(r() * 3);
-  for (let i = 0; i < nearT; i++){ const x = r() < .5 ? 4 + Math.round(r() * W * .2) : Math.round(W * .82 + r() * W * .15); drawTree(ctx, x, H - 2, 2, B, w.biome === 'neige' || r() < .4 ? 'pin' : 'rond', night); }
-  if (lift){   // l'herbe continue sous les onglets
-    px(ctx, 0, H, W, lift, g1);
-    for (let i = 0; i < W * lift / 14; i++) px(ctx, Math.round(r() * W), H + Math.floor(r() * lift), 1, 1, r() < .7 ? g2 : N(B.flowers[0] || B.grass2));
-  }
+  for (let i = 0; i < nearT; i++){ const x = r() < .5 ? 8 + Math.round(r() * W * .2) : Math.round(W * .82 + r() * W * .15);
+    if (w.biome === 'neige' || r() < .4) fPine(ctx, x, H - 2, 34 + Math.floor(r() * 10), B.tree, N); else fTree(ctx, x, H - 2, 44 + Math.floor(r() * 10), B.tree, N, r); }
+  if (lift) fGrass(ctx, 0, H, W, lift, B.grass, r, N, false);
   return w;
 }
 
@@ -177,11 +175,11 @@ function skyBand(ctx, W, H, mood){
 }
 function disc(ctx, cx, cy, rad, c){ for (let dy = -rad; dy <= rad; dy++){ const w = Math.round(Math.sqrt(rad*rad - dy*dy)); px(ctx, cx - w, cy + dy, 2*w + 1, 1, c); } }
 // Soleil (ou lune) en second plan : dessiné avant le paysage, donc derrière les montagnes
-function sunMoon(ctx, mood, x, y, H, W, k = 1){   // k : facteur de taille (même taille à l'écran sur les deux onglets)
+function sunMoon(ctx, mood, x, y, H, W, k = 1, u = 1){   // k : facteur de taille (même taille à l'écran sur les deux onglets)
   if (mood === 'nuit'){ disc(ctx, x, y + 1, Math.round(5 * k), '#f4f1d8'); disc(ctx, x + Math.round(3 * k), y - 1, Math.round(4 * k), SKY.nuit[0]); return; }
   // Le soleil suit l'heure : il sort de derrière les collines à 6h45, monte jusqu'à midi et demi, redescend et disparaît à 18h15
   const d = new Date(), m = d.getHours() * 60 + d.getMinutes();
-  const top = 7, hz = H - 9, rise = H - 27;   // rise : hauteur à la fin de l'aube, au-dessus des montagnes
+  const top = 7 * u, hz = H - 9 * u, rise = H - 27 * u;   // rise : hauteur à la fin de l'aube, au-dessus des montagnes
   let xx, yy;
   if (m < 435){ const k = Math.max(0, (m - 405) / 30); xx = .1 + .08 * k; yy = hz - (hz - rise) * k; }              // aube : il sort de derrière l'horizon
   else if (m < 1065){ const k = (m - 435) / 630; xx = .18 + .64 * k; yy = rise - (rise - top) * Math.sin(Math.PI * k); }   // jour : arc dans le ciel
@@ -192,21 +190,36 @@ function sunMoon(ctx, mood, x, y, H, W, k = 1){   // k : facteur de taille (mêm
   disc(ctx, xx, yy, Math.round(6 * k), low ? '#ff8a3a' : '#ffe27a');
 }
 
+// Cabane vue de dehors (Fiche), en résolution fine : rondins, bardeaux, cheminée, fenêtre éclairée la nuit
+function drawCabinFine(ctx, cx, gy, night, N){
+  const x0 = cx - 18, h = 18;
+  px(ctx, x0 - 3, gy, 42, 2, N('#3a5a2a'));
+  for (let y = 0; y < h; y += 3){ px(ctx, x0, gy - h + y, 36, 3, N('#8a5630')); px(ctx, x0, gy - h + y, 36, 1, N('#b07a44')); px(ctx, x0, gy - h + y + 2, 36, 1, N('#5a3418'));
+    px(ctx, x0 - 2, gy - h + y + 1, 3, 2, N('#c8945a')); px(ctx, x0 + 35, gy - h + y + 1, 3, 2, N('#a8703e')); }
+  px(ctx, x0 + 27, gy - h - 16, 5, 12, N('#7a7268')); px(ctx, x0 + 27, gy - h - 16, 5, 1, N('#a8a090')); px(ctx, x0 + 31, gy - h - 15, 1, 11, N('#5a524a'));
+  for (let i = 0; i < 15; i++){ const y = gy - h - 1 - i, ww = 22 - i * 1.45; fRow(ctx, Math.round(cx - ww), Math.round(cx + ww), y, N(i % 3 === 0 ? '#8a3220' : '#b8432e'));
+    px(ctx, Math.round(cx - ww), y, 2, 1, N('#d8634e')); px(ctx, Math.round(cx + ww) - 1, y, 2, 1, N('#5a1a10')); }
+  fRow(ctx, cx - 23, cx + 22, gy - h - 1, N('#5a1a10'));
+  px(ctx, x0 + 5, gy - 13, 8, 13, N('#3a2210')); px(ctx, x0 + 6, gy - 12, 6, 12, N('#6e4220')); px(ctx, x0 + 8, gy - 12, 1, 12, N('#5a3418')); px(ctx, x0 + 10, gy - 6, 1, 1, N('#d9a35a'));
+  px(ctx, x0 + 20, gy - 14, 10, 8, N('#3a2210')); px(ctx, x0 + 21, gy - 13, 8, 6, night ? '#ffd98a' : N('#8fd0ff')); px(ctx, x0 + 24, gy - 13, 1, 6, N('#3a2210')); px(ctx, x0 + 21, gy - 10, 8, 1, N('#3a2210'));
+  if (!night) px(ctx, x0 + 22, gy - 13, 2, 2, '#d8f0ff');
+  px(ctx, x0 + 19, gy - 6, 12, 2, N('#5a3418'));
+}
 function homeScene(canvas, lvl, mood){
   const night = mood === 'nuit';
   const W = canvas.width, H = canvas.height, ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, W, H);
   const B = BIOMES.prairie, N = tintOf(mood), r = seeded('maison');
-  skyBand(ctx, W, H, mood);
-  sunMoon(ctx, mood, 22, 12, H, W);
+  fSky(ctx, W, H, mood, seeded('ciel-maison'), N, false);
+  sunMoon(ctx, mood, 44, 24, H, W, 2, 2);
+  fRidge(ctx, W, H - 34, H - 74, 30, r, B.far, mix(B.far, '#ffffff', .25), N, false);
   const a = 1.3;
-  for (let x = 0; x < W; x++){ const y = Math.round(H - 22 - 3 * Math.sin(x / 19 + a)); px(ctx, x, y, 1, H - y, N(B.mid)); px(ctx, x, y + 3, 1, H - y, N(B.mid2)); }
-  const gy = H - 14; px(ctx, 0, gy, W, H - gy, N(B.grass)); px(ctx, 0, gy, W, 1, N(B.grass2));
-  for (let i = 0; i < W / 3; i++) px(ctx, Math.round(r() * W), gy + 1 + Math.floor(r() * 13), 1, 1, N(B.flowers[Math.floor(r() * 3)]));
-  drawTree(ctx, 16, gy + 1, 2, B, 'rond', night); drawTree(ctx, W - 20, gy + 1, 2, B, 'pin', night);
-  const st = homeStage(lvl);
-  drawHome(ctx, Math.round(W / 2), gy + 1, st, night, N);
-  return st;
+  for (let x = 0; x < W; x++){ const y = Math.round(H - 44 - 6 * Math.sin(x / 38 + a)); for (let yy = y; yy < H; yy++) px(ctx, x, yy, 1, 1, N(yy < y + 2 ? mix(B.mid, '#ffffff', .15) : yy < y + 6 ? B.mid : B.mid2)); }
+  const gy = H - 28; fGrass(ctx, 0, gy, W, H - gy, B.grass, r, N); px(ctx, 0, gy, W, 1, N(B.grass2));
+  fFlowers(ctx, 0, gy + 3, W, H - gy - 6, Math.round(W / 8), r, N, B.flowers);
+  fTree(ctx, 32, gy + 2, 40, B.tree, N, r); fPine(ctx, W - 40, gy + 2, 32, B.tree, N);
+  drawCabinFine(ctx, Math.round(W / 2), gy + 2, night, N);
+  return 0;
 }
 
 // ---------- Petites phrases (écrites pour toi, selon l'heure, l'endroit et la journée) ----------
@@ -224,74 +237,103 @@ function bubbleLine(w, done, total, night, name){
 }
 
 // ---------- Intérieur de la cabane (v1.7) : pièce en rondins, meublée selon les objets ajoutés ----------
-function cabinInterior(canvas, items, mood){
-  const W = canvas.width, H = canvas.height, ctx = canvas.getContext('2d'), night = mood === 'nuit';
+function cabinInterior(canvas, items, mood){   // v2.3 : 320 × 200, résolution fine
+  const W = canvas.width, H = canvas.height, ctx = canvas.getContext('2d'), night = mood === 'nuit', r = seeded('cabane-int');
   const dim = c => night ? mix(c, '#140c24', .38) : c;
-  const fy = H - 26;                                   // ligne du sol
-  // Mur en rondins
-  for (let y = 0; y < fy; y += 6){ px(ctx, 0, y, W, 6, dim('#8a5630')); px(ctx, 0, y + 4, W, 1, dim('#6e4220')); px(ctx, 0, y + 5, W, 1, dim('#4a2c16')); px(ctx, 0, y, W, 1, dim('#a8703e')); }
-  for (let y = 0; y < fy; y += 12) for (let x = (y / 12 % 2) * 20 + 8; x < W; x += 40) px(ctx, x, y + 2, 2, 2, dim('#5a3418'));   // nœuds du bois
+  const fy = H - 52;                                   // ligne du sol
+  // Mur en rondins : chaque rondin a un dessus éclairé, un veinage et une ombre
+  for (let y = 0, k = 0; y < fy; y += 12, k++){
+    for (let i = 0; i < 12; i++) px(ctx, 0, y + i, W, 1, dim(mix('#a8703e', '#5a3418', Math.pow(Math.abs(i - 4) / 8, 1.3))));
+    px(ctx, 0, y + 11, W, 1, dim('#2e1a0c'));
+    for (let n = 0; n < 9; n++){ const x = Math.floor(r() * W), l = 10 + Math.floor(r() * 30); px(ctx, x, y + 3 + Math.floor(r() * 6), l, 1, dim('#7a4a24')); }
+    for (let x = (k % 2) * 40 + 16; x < W; x += 80){ disc(ctx, x, y + 6, 2, dim('#4a2c16')); px(ctx, x - 1, y + 5, 1, 1, dim('#8a5630')); }
+  }
   // Poutre et plafond
-  px(ctx, 0, 0, W, 4, dim('#4a2c16')); px(ctx, 0, 4, W, 1, dim('#2e1a0c'));
+  px(ctx, 0, 0, W, 8, dim('#4a2c16')); px(ctx, 0, 6, W, 1, dim('#5a3418')); px(ctx, 0, 8, W, 2, dim('#2e1a0c'));
   // Plancher
-  for (let y = fy; y < H; y += 5){ px(ctx, 0, y, W, 5, dim('#9a6a3a')); px(ctx, 0, y + 4, W, 1, dim('#6e4220')); }
-  for (let y = fy, k = 0; y < H; y += 5, k++) for (let x = (k % 2) * 17 + 6; x < W; x += 34) px(ctx, x, y, 1, 4, dim('#6e4220'));
-  px(ctx, 0, fy, W, 2, dim('#3a2210'));                // plinthe
-  // Fenêtre (le ciel suit l'heure)
-  const wx = Math.round(W / 2 - 14), wy = 14, ww = 28, wh = 22, [s1, s2] = SKY[mood];
-  px(ctx, wx - 3, wy - 3, ww + 6, wh + 6, '#3a2210');
-  for (let i = 0; i < wh; i++) px(ctx, wx, wy + i, ww, 1, mix(s1, s2, i / wh));
-  if (night){ px(ctx, wx + 6, wy + 5, 1, 1, '#fff7e6'); px(ctx, wx + 20, wy + 9, 1, 1, '#fff7e6'); px(ctx, wx + 15, wy + 3, 1, 1, '#fff7e6'); px(ctx, wx + 18, wy + 13, 4, 4, '#f3ecd8'); }
-  else { px(ctx, wx + 5, wy + 4, 5, 5, mood === 'jour' ? '#ffd23f' : '#ffb070'); px(ctx, wx, wy + wh - 6, ww, 6, '#5fa04e'); px(ctx, wx, wy + wh - 6, ww, 1, '#7cc060'); }
-  px(ctx, wx + ww / 2 - 1, wy, 2, wh, '#5a3418'); px(ctx, wx, wy + wh / 2 - 1, ww, 2, '#5a3418');
-  px(ctx, wx - 4, wy + wh + 3, ww + 8, 3, '#6e4220');  // rebord
-  // Porte à droite
-  const dx = W - 34; px(ctx, dx - 2, fy - 44, 26, 44, '#2e1a0c'); px(ctx, dx, fy - 42, 22, 42, dim('#6e4220'));
-  for (let x = dx + 5; x < dx + 22; x += 6) px(ctx, x, fy - 42, 1, 42, dim('#4a2c16'));
-  px(ctx, dx + 2, fy - 30, 18, 2, dim('#4a2c16')); px(ctx, dx + 2, fy - 12, 18, 2, dim('#4a2c16')); px(ctx, dx + 17, fy - 22, 2, 3, '#d9a35a');
+  for (let y = fy, k = 0; y < H; y += 10, k++){
+    for (let i = 0; i < 10; i++) px(ctx, 0, y + i, W, 1, dim(mix('#b07a44', '#7a4a24', i / 10)));
+    px(ctx, 0, y + 9, W, 1, dim('#4a2c16'));
+    for (let x = (k % 2) * 34 + 12; x < W; x += 68) px(ctx, x, y, 1, 9, dim('#4a2c16'));
+    for (let n = 0; n < 6; n++) px(ctx, Math.floor(r() * W), y + 2 + Math.floor(r() * 6), 6 + Math.floor(r() * 14), 1, dim('#9a6234'));
+  }
+  px(ctx, 0, fy - 3, W, 3, dim('#3a2210')); px(ctx, 0, fy - 3, W, 1, dim('#6e4220'));   // plinthe
+  // Fenêtre (le ciel suit l'heure), rideaux
+  const wx = Math.round(W / 2 - 28), wy = 26, ww = 56, wh = 44;
+  px(ctx, wx - 6, wy - 6, ww + 12, wh + 12, '#3a2210'); px(ctx, wx - 5, wy - 5, ww + 10, 1, '#6e4220');
+  const sc = document.createElement('canvas'); sc.width = ww; sc.height = wh; const sctx = sc.getContext('2d');
+  fSky(sctx, ww, wh, mood, seeded('fenetre'), c => c, true);
+  if (!night){ for (let y = wh - 12; y < wh; y++) px(sctx, 0, y, ww, 1, mix('#7cc060', '#4f9a40', (y - wh + 12) / 12)); fPine(sctx, 12, wh - 6, 14, '#2f6b3a', c => c); fPine(sctx, 44, wh - 6, 10, '#2f6b3a', c => c); }
+  ctx.drawImage(sc, wx, wy);
+  ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(wx + 3, wy + 3, 10, 4);
+  px(ctx, wx + ww / 2 - 2, wy, 4, wh, '#5a3418'); px(ctx, wx, wy + wh / 2 - 2, ww, 4, '#5a3418'); px(ctx, wx + ww / 2 - 2, wy, 1, wh, '#8a5630');
+  px(ctx, wx - 8, wy + wh + 6, ww + 16, 6, '#6e4220'); px(ctx, wx - 8, wy + wh + 6, ww + 16, 1, '#a8703e');   // rebord
+  for (const [cx0, dir] of [[wx - 10, 1], [wx + ww - 2, -1]]) for (let i = 0; i < 12; i++) px(ctx, cx0 + i, wy - 8, 1, wh + 10 - Math.round(Math.abs(i - 6) * .8), dim(i % 3 === 0 ? '#8a2228' : i % 3 === 1 ? '#b8323a' : '#c8424a'));
+  px(ctx, wx - 14, wy - 10, ww + 28, 3, dim('#4a2c16'));                       // tringle
+  // Porte à droite : planches, ferrures, poignée
+  const dx = W - 68; px(ctx, dx - 4, fy - 88, 52, 88, '#2e1a0c'); px(ctx, dx, fy - 84, 44, 84, dim('#7a4a24'));
+  for (let x = dx; x < dx + 44; x += 11){ px(ctx, x, fy - 84, 1, 84, dim('#4a2c16')); px(ctx, x + 1, fy - 84, 2, 84, dim('#9a6234')); }
+  [fy - 66, fy - 22].forEach(y => { px(ctx, dx + 2, y, 40, 4, dim('#3a3a40')); px(ctx, dx + 2, y, 40, 1, dim('#6a6a72')); for (let x = dx + 6; x < dx + 40; x += 10) px(ctx, x, y + 1, 2, 2, dim('#8a8a92')); });
+  disc(ctx, dx + 36, fy - 44, 2, '#d9a35a'); px(ctx, dx + 35, fy - 45, 1, 1, '#ffe08a');
   // Lumière chaude la nuit
   if (night){ ctx.fillStyle = 'rgba(255,190,90,.10)'; ctx.fillRect(0, 0, W, H); }
   // ---- Objets ----
-  if (items.lit){   // lit à gauche : cadre en bois, matelas, oreiller, couverture rouge à carreaux
-    const bx = 10, bw = 58, by = fy + 6;
-    px(ctx, bx, by - 30, 5, 30, '#4a2c16'); px(ctx, bx - 1, by - 32, 7, 3, '#6e4220');            // tête de lit
-    px(ctx, bx + bw - 4, by - 16, 4, 16, '#4a2c16'); px(ctx, bx + bw - 5, by - 18, 6, 3, '#6e4220'); // pied de lit
-    px(ctx, bx + 4, by - 12, bw - 8, 6, '#6e4220'); px(ctx, bx + 4, by - 12, bw - 8, 1, '#9a6234');  // cadre
-    px(ctx, bx + 5, by - 17, bw - 10, 5, '#f3ecd8');                                                // matelas
-    px(ctx, bx + 6, by - 22, 12, 6, '#fff7e6'); px(ctx, bx + 6, by - 17, 12, 1, '#d8cfc0');          // oreiller
-    px(ctx, bx + 19, by - 19, bw - 24, 8, dim('#b8323a'));                                          // couverture
-    for (let x = bx + 21; x < bx + bw - 6; x += 5) px(ctx, x, by - 19, 2, 8, dim('#8a2228'));
-    px(ctx, bx + 19, by - 16, bw - 24, 1, dim('#d9505a'));
-    px(ctx, bx + 5, by - 6, 2, 6, '#3a2210'); px(ctx, bx + bw - 7, by - 6, 2, 6, '#3a2210');          // pieds
+  if (items.tableau){   // tableau : paysage encadré, au-dessus du lit
+    const x0 = 44, y0 = 30, w = 46, h = 30; px(ctx, x0 - 4, y0 - 4, w + 8, h + 8, '#8a6420'); px(ctx, x0 - 3, y0 - 3, w + 6, 1, '#e0b84a'); px(ctx, x0 - 3, y0 - 3, 1, h + 6, '#e0b84a');
+    const pc = document.createElement('canvas'); pc.width = w; pc.height = h; const p2 = pc.getContext('2d'), rr = seeded('tableau');
+    fSky(p2, w, h, 'jour', rr, c => c, false); fRidge(p2, w, h - 6, 6, 12, rr, '#7a88a8', '#a8b4cc', c => c, true); fGrass(p2, 0, h - 8, w, 8, '#6cae4a', rr, c => c, false);
+    disc(p2, 36, 7, 3, '#ffe27a'); ctx.drawImage(pc, x0, y0); if (night){ ctx.fillStyle = 'rgba(20,12,36,.35)'; ctx.fillRect(x0, y0, w, h); }
   }
-  if (items.tapis){   // tapis tressé au centre
-    const tx = 52, ty = fy + 8; px(ctx, tx, ty, 44, 10, '#8a2e20'); px(ctx, tx + 2, ty + 2, 40, 6, '#c9603a');
-    for (let x = tx + 4; x < tx + 40; x += 6) px(ctx, x, ty + 4, 3, 2, '#f2c94c'); px(ctx, tx - 2, ty + 3, 2, 4, '#f3ecd8'); px(ctx, tx + 44, ty + 3, 2, 4, '#f3ecd8');
+  if (items.lit){   // lit à gauche : cadre en bois, matelas, oreiller, édredon rouge à carreaux
+    const bx = 18, bw = 118, by = fy + 12;
+    px(ctx, bx, by - 62, 10, 62, '#4a2c16'); px(ctx, bx + 1, by - 62, 2, 62, '#6e4220'); px(ctx, bx - 2, by - 66, 14, 5, '#6e4220'); px(ctx, bx - 2, by - 66, 14, 1, '#a8703e');
+    px(ctx, bx + bw - 8, by - 34, 8, 34, '#4a2c16'); px(ctx, bx + bw - 7, by - 34, 2, 34, '#6e4220'); px(ctx, bx + bw - 10, by - 38, 12, 5, '#6e4220'); px(ctx, bx + bw - 10, by - 38, 12, 1, '#a8703e');
+    px(ctx, bx + 8, by - 24, bw - 16, 12, '#6e4220'); px(ctx, bx + 8, by - 24, bw - 16, 2, '#9a6234'); px(ctx, bx + 8, by - 13, bw - 16, 1, '#3a2210');
+    px(ctx, bx + 10, by - 34, bw - 20, 10, '#f3ecd8'); px(ctx, bx + 10, by - 34, bw - 20, 1, '#ffffff'); px(ctx, bx + 10, by - 25, bw - 20, 1, '#c8bfa8');
+    px(ctx, bx + 12, by - 44, 26, 12, '#fff7e6'); px(ctx, bx + 12, by - 44, 26, 2, '#ffffff'); px(ctx, bx + 12, by - 33, 26, 1, '#d8cfc0'); px(ctx, bx + 36, by - 42, 2, 9, '#e8e0d0');
+    const qx = bx + 38, qw = bw - 48;
+    for (let y = 0; y < 18; y++) for (let x = 0; x < qw; x++){ const ch = (Math.floor(x / 6) + Math.floor(y / 6)) % 2; px(ctx, qx + x, by - 38 + y, 1, 1, dim(y === 0 ? '#e85a62' : ch ? '#b8323a' : '#8a2228')); }
+    px(ctx, qx, by - 32, qw, 1, dim('#f3ecd8')); px(ctx, qx, by - 21, qw, 1, dim('#5a1a1e'));
+    px(ctx, bx + 10, by - 12, 4, 12, '#3a2210'); px(ctx, bx + bw - 14, by - 12, 4, 12, '#3a2210');
+    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(bx + 4, by, bw - 4, 4);
   }
-  if (items.tableau){   // petit tableau (paysage) au-dessus du lit
-    const x0 = 24, y0 = 16; px(ctx, x0 - 2, y0 - 2, 26, 18, '#b8862e'); px(ctx, x0, y0, 22, 14, '#9cd1f9');
-    px(ctx, x0, y0 + 9, 22, 5, '#5fa04e'); px(ctx, x0 + 4, y0 + 4, 6, 5, '#7c7874'); px(ctx, x0 + 6, y0 + 2, 2, 2, '#f3ecd8'); px(ctx, x0 + 15, y0 + 3, 3, 3, '#ffd23f');
+  if (items.tapis){   // tapis tressé au centre, franges
+    const tx = 108, ty = fy + 16, tw = 88, th = 22;
+    px(ctx, tx, ty, tw, th, '#6e2218'); px(ctx, tx + 3, ty + 3, tw - 6, th - 6, '#c9603a'); px(ctx, tx + 6, ty + 6, tw - 12, th - 12, '#a8432e');
+    for (let x = tx + 8; x < tx + tw - 8; x += 8){ px(ctx, x, ty + 9, 4, 4, '#f2c94c'); px(ctx, x + 1, ty + 10, 2, 2, '#ffe08a'); }
+    for (let y = ty + 2; y < ty + th - 2; y += 3){ px(ctx, tx - 4, y, 4, 1, '#f3ecd8'); px(ctx, tx + tw, y, 4, 1, '#f3ecd8'); }
   }
-  if (items.plante){   // plante en pot à côté de la porte
-    const x0 = 112, y0 = fy - 1; px(ctx, x0, y0 - 8, 9, 8, '#a85a1a'); px(ctx, x0 - 1, y0 - 9, 11, 2, '#c97a3a');
-    px(ctx, x0 + 4, y0 - 20, 1, 12, '#2f6b3a'); px(ctx, x0, y0 - 18, 4, 3, '#5fa04e'); px(ctx, x0 + 5, y0 - 22, 4, 3, '#5fa04e'); px(ctx, x0 + 1, y0 - 13, 3, 3, '#3f8a3a'); px(ctx, x0 + 5, y0 - 15, 4, 3, '#3f8a3a');
+  if (items.plante){   // plante en pot près de la porte
+    const x0 = 150, y0 = fy - 2;
+    px(ctx, x0, y0 - 16, 18, 16, '#a85a1a'); px(ctx, x0 + 1, y0 - 16, 4, 16, '#c97a3a'); px(ctx, x0 + 14, y0 - 16, 4, 16, '#7a3a10'); px(ctx, x0 - 2, y0 - 19, 22, 4, '#c97a3a'); px(ctx, x0 - 2, y0 - 19, 22, 1, '#e8a060');
+    px(ctx, x0 + 8, y0 - 42, 2, 24, '#2f6b3a');
+    [[-2, -38, 8, 5], [9, -46, 8, 5], [-1, -28, 7, 5], [10, -32, 9, 5], [3, -50, 6, 4]].forEach(([ox, oy, w, h], i) => { const x = x0 + ox, y = y0 + oy;
+      for (let k = 0; k < h; k++) px(ctx, x + Math.abs(k - h / 2) | 0, y + k, w - 2 * Math.abs(k - h / 2) | 0, 1, dim(k < h / 2 ? '#6fc050' : '#3f8a3a')); });
   }
-  if (items.chat){   // le chat roux dort sur le tapis (ou par terre)
-    const x0 = 70, y0 = fy + 13; px(ctx, x0, y0 - 5, 12, 5, '#e08a2a'); px(ctx, x0 + 10, y0 - 7, 5, 5, '#e08a2a'); px(ctx, x0 + 10, y0 - 9, 1, 2, '#e08a2a'); px(ctx, x0 + 14, y0 - 9, 1, 2, '#e08a2a');
-    px(ctx, x0 + 11, y0 - 5, 1, 1, '#1a1222'); px(ctx, x0 + 13, y0 - 5, 1, 1, '#1a1222'); px(ctx, x0 - 3, y0 - 2, 4, 2, '#e08a2a'); for (let x = x0 + 2; x < x0 + 10; x += 3) px(ctx, x, y0 - 4, 1, 3, '#a85a1a');
-    px(ctx, x0 + 16, y0 - 12, 1, 1, '#f3ecd8'); px(ctx, x0 + 18, y0 - 14, 2, 1, '#f3ecd8');   // z z
+  if (items.bureau){   // bureau entre la fenêtre et la porte : plateau, tiroir, chaise, livre ouvert, plume, bougie
+    const x0 = 194, top = fy - 4;
+    px(ctx, x0 + 4, top - 28, 4, 28, '#4a2c16'); px(ctx, x0 + 44, top - 28, 4, 28, '#4a2c16'); px(ctx, x0 + 5, top - 28, 1, 28, '#6e4220');
+    px(ctx, x0 + 8, top - 28, 36, 10, '#6e4220'); px(ctx, x0 + 22, top - 24, 8, 2, '#d9a35a');                         // tiroir
+    px(ctx, x0, top - 34, 52, 6, '#8a5630'); px(ctx, x0, top - 34, 52, 1, '#b07a44'); px(ctx, x0, top - 29, 52, 1, '#4a2c16');   // plateau
+    px(ctx, x0 + 8, top - 42, 24, 8, '#f3ecd8'); px(ctx, x0 + 20, top - 42, 1, 8, '#c9bda8'); px(ctx, x0 + 8, top - 42, 24, 1, '#ffffff');
+    for (let i = 0; i < 3; i++){ px(ctx, x0 + 10, top - 40 + i * 2, 8, 1, '#9a8e7a'); px(ctx, x0 + 22, top - 40 + i * 2, 8, 1, '#9a8e7a'); }
+    for (let i = 0; i < 12; i++) px(ctx, x0 + 30 - Math.round(i * .3), top - 42 - i, 1, 1, '#e8e0d0'); px(ctx, x0 + 26, top - 56, 3, 4, '#f3ecd8');   // plume
+    px(ctx, x0 + 40, top - 46, 5, 12, '#f3ecd8'); px(ctx, x0 + 40, top - 46, 1, 12, '#ffffff'); px(ctx, x0 + 38, top - 35, 9, 2, '#d9a35a');   // bougie
+    px(ctx, x0 + 42, top - 52, 1, 6, night ? '#ffd23f' : '#ffb070'); px(ctx, x0 + 42, top - 50, 1, 2, '#fff2b0');
+    if (night){ ctx.fillStyle = 'rgba(255,200,90,.14)'; ctx.beginPath(); ctx.arc(x0 + 42, top - 48, 28, 0, 7); ctx.fill(); }
+    px(ctx, x0 - 16, top - 44, 5, 44, '#5a3418'); px(ctx, x0 - 15, top - 44, 1, 44, '#8a5630'); px(ctx, x0 - 16, top - 20, 18, 4, '#6e4220'); px(ctx, x0 - 16, top - 20, 18, 1, '#a8703e');   // chaise
+    px(ctx, x0 - 14, top - 16, 3, 16, '#4a2c16'); px(ctx, x0 - 2, top - 16, 3, 16, '#4a2c16');
   }
-  if (items.bureau){   // bureau entre la fenêtre et la porte : plateau, pieds, chaise, livre ouvert, plume, bougie
-    const x0 = 97, top = fy - 2;
-    px(ctx, x0 + 2, top - 14, 2, 14, '#4a2c16'); px(ctx, x0 + 22, top - 14, 2, 14, '#4a2c16');          // pieds
-    px(ctx, x0 + 4, top - 8, 18, 2, '#5a3418');                                                      // traverse
-    px(ctx, x0, top - 17, 26, 3, '#8a5630'); px(ctx, x0, top - 17, 26, 1, '#b07a44');                // plateau
-    px(ctx, x0 + 4, top - 21, 12, 4, '#f3ecd8'); px(ctx, x0 + 10, top - 21, 1, 4, '#c9bda8');         // livre ouvert
-    for (let i = 0; i < 3; i++){ px(ctx, x0 + 5, top - 20 + i, 4, 1, '#9a8e7a'); px(ctx, x0 + 11, top - 20 + i, 4, 1, '#9a8e7a'); }
-    px(ctx, x0 + 15, top - 26, 1, 6, '#e8e0d0'); px(ctx, x0 + 14, top - 27, 2, 2, '#f3ecd8');          // plume
-    px(ctx, x0 + 20, top - 23, 3, 6, '#f3ecd8'); px(ctx, x0 + 19, top - 18, 5, 1, '#d9a35a');         // bougie
-    px(ctx, x0 + 21, top - 26, 1, 3, night ? '#ffd23f' : '#ffb070'); if (night){ ctx.fillStyle = 'rgba(255,200,90,.16)'; ctx.fillRect(x0 + 8, top - 40, 28, 28); }
-    px(ctx, x0 - 8, top - 22, 3, 22, '#5a3418'); px(ctx, x0 - 8, top - 10, 9, 2, '#6e4220'); px(ctx, x0 - 7, top - 8, 2, 8, '#4a2c16'); px(ctx, x0 - 1, top - 8, 2, 8, '#4a2c16');   // chaise
+  if (items.chat){   // chat roux endormi sur le tapis
+    const x0 = 140, y0 = fy + 28, o = '#e08a2a', od = '#a85a1a', ol = '#f0b060';
+    for (let k = 0; k < 10; k++) px(ctx, x0 + Math.abs(k - 5) * .6 | 0, y0 - 10 + k, 26 - Math.abs(k - 5) * 1.2 | 0, 1, k < 3 ? ol : k > 7 ? od : o);
+    for (let x = x0 + 4; x < x0 + 22; x += 5) px(ctx, x, y0 - 8, 2, 6, od);
+    px(ctx, x0 + 20, y0 - 14, 11, 10, o); px(ctx, x0 + 20, y0 - 14, 11, 2, ol); px(ctx, x0 + 20, y0 - 17, 3, 3, o); px(ctx, x0 + 28, y0 - 17, 3, 3, o); px(ctx, x0 + 21, y0 - 16, 1, 1, '#f0a8c8'); px(ctx, x0 + 29, y0 - 16, 1, 1, '#f0a8c8');
+    px(ctx, x0 + 22, y0 - 9, 3, 1, '#1a1222'); px(ctx, x0 + 27, y0 - 9, 3, 1, '#1a1222'); px(ctx, x0 + 25, y0 - 7, 2, 1, '#f0a8c8');
+    for (let i = 0; i < 9; i++) px(ctx, x0 - 2 - i, y0 - 3 - Math.round(Math.sin(i / 3) * 2), 3, 3, i % 3 ? o : od);
+    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(x0 - 4, y0, 34, 2);
+    px(ctx, x0 + 34, y0 - 24, 2, 1, '#f3ecd8'); px(ctx, x0 + 35, y0 - 23, 1, 1, '#f3ecd8'); px(ctx, x0 + 34, y0 - 22, 2, 1, '#f3ecd8');
+    px(ctx, x0 + 39, y0 - 31, 3, 1, '#f3ecd8'); px(ctx, x0 + 40, y0 - 30, 1, 1, '#f3ecd8'); px(ctx, x0 + 39, y0 - 29, 3, 1, '#f3ecd8');
   }
 }
 
