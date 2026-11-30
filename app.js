@@ -176,10 +176,38 @@ const FOOD = {
   S: {g:['..XXXXXX..','.XffffffX.','XfrrrrrrfX','XfrhwrrrfX','XfrrwwrrfX','XfrrrrhrfX','.XfrrrrfX.','..XXXXXX..'],
       c:{X:'#1a1222', f:'#f3e3d0', r:'#b8323a', h:'#d9505a', w:'#f3ecd8'}},
 };
+/* v2.3 : pixel art FIN. Chaque petit dessin passe par refine() : agrandi ×2 en arrondissant les diagonales (Scale2x),
+   contour affiné à 1 pixel fin, lumière en haut, ombre en bas. Même résolution que les scènes (≈ 1,1 pt par pixel). */
+const _ref = new Map();
+function refine(g, pal){
+  const key = g.join('|') + '#' + Object.values(pal).join(''); if (_ref.has(key)) return _ref.get(key);
+  const h = g.length, w = g[0].length, at = (x, y) => (y < 0 || y >= h || x < 0 || x >= w) ? '.' : (pal[g[y][x]] ? g[y][x] : '.');
+  const F = Array.from({length: h * 2}, () => Array(w * 2).fill('.'));
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++){
+    const P = at(x, y), A = at(x, y - 1), B = at(x + 1, y), C = at(x - 1, y), D = at(x, y + 1);
+    let e1 = P, e2 = P, e3 = P, e4 = P;
+    if (C === A && C !== D && A !== B) e1 = A; if (A === B && A !== C && B !== D) e2 = B; if (D === C && D !== B && C !== A) e3 = C; if (B === D && B !== A && D !== C) e4 = D;
+    F[2*y][2*x] = e1; F[2*y][2*x+1] = e2; F[2*y+1][2*x] = e3; F[2*y+1][2*x+1] = e4;
+  }
+  const H2 = h * 2, W2 = w * 2, fa = (x, y) => (y < 0 || y >= H2 || x < 0 || x >= W2) ? '.' : F[y][x], out = [];
+  const dk = c => mix(c, '#000000', .3), lt = c => mix(c, '#ffffff', .22);
+  for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++){
+    const ch = F[y][x]; if (ch === '.') continue;
+    const nb = [fa(x, y - 1), fa(x + 1, y), fa(x - 1, y), fa(x, y + 1)];
+    if (ch === 'X'){
+      if (nb.includes('.')) { out.push([x, y, pal.X, 'X']); continue; }
+      const col = nb.find(n => n !== 'X' && n !== '.');      // trait intérieur : ombre de la couleur voisine
+      out.push([x, y, col ? dk(pal[col]) : pal.X, 'X']); continue;
+    }
+    const up = fa(x, y - 1), dn = fa(x, y + 1);
+    out.push([x, y, (up === '.' || up === 'X') ? lt(pal[ch]) : (dn === '.' || dn === 'X') ? mix(pal[ch], '#000000', .18) : pal[ch], ch]);
+  }
+  _ref.set(key, out); return out;
+}
 const foodSVG = (g, k = 2.4) => { const F = FOOD[g]; if (!F) return ''; let r = '';
-  F.g.forEach((row, y) => [...row].forEach((ch, x) => { if (F.c[ch]) r += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${F.c[ch]}"/>`; }));
+  for (const [x, y, c] of refine(F.g, Object.assign({X:'#1a1222'}, F.c))) r += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${c}"/>`;
   const w = F.g[0].length, h = F.g.length;
-  return `<svg viewBox="0 0 ${w} ${h}" style="width:${Math.round(w*k)}px;height:${Math.round(h*k)}px;shape-rendering:crispEdges;vertical-align:middle" aria-label="${GEMO[g]}">${r}</svg>`; };
+  return `<svg viewBox="0 0 ${w * 2} ${h * 2}" style="width:${Math.round(w*k)}px;height:${Math.round(h*k)}px;shape-rendering:crispEdges;vertical-align:middle" aria-label="${GEMO[g]}">${r}</svg>`; };
 const last30 = obj => { const t = today(), from = addDays(t, -29); return Object.keys(obj || {}).filter(d => d >= from && d <= t); };
 function tierOf(){
   const ds = last30(S.grade).filter(d => GVAL[S.grade[d]]);
@@ -1056,7 +1084,7 @@ function viewReglages(){
      Quête du lendemain réussie : +${RULES.queteDemain} XP. Quêtes principales et secondaires : l'XP et l'attribut que tu choisis (1 à 100 XP). Récompenses : un objet de garde-robe par niveau perso, du 1 au 10.<br>
      Aucune pénalité. Après ${RULES.absenceRetour} jours sans rien, l'XP du jour de reprise compte double.</div></div>
    <button class="btn danger" data-act="reset">Tout effacer</button>
-   <div class="muted small center">Life RPG · prototype v2.2.1</div>`;
+   <div class="muted small center">Life RPG · prototype v2.3</div>`;
 }
 
 /* ================= v2.2 : la Map, les missions, les breloques, l'or et le marché ================= */
@@ -1064,8 +1092,8 @@ function viewReglages(){
 const PAL = {X:'#1a1222', g:'#f2c94c', G:'#b8862e', y:'#ffe08a', s:'#d8dde6', S:'#8a93a3', r:'#c8323a', R:'#7a1a22', b:'#9a6234', B:'#5a3418',
   w:'#f3ecd8', p:'#f0a8c8', c:'#5fc8e0', C:'#2a7a9a', o:'#e08a2a', O:'#a85a1a', n:'#5fa04e', N:'#2f6b3a', k:'#8a8a8a', K:'#4a4a4a', v:'#a87ae0', V:'#5a3a8a'};
 const pix = (g, k = 3, dark = false) => { let r = '';
-  g.forEach((row, y) => [...row].forEach((ch, x) => { const c = PAL[ch]; if (c) r += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${dark ? (ch === 'X' ? '#120c18' : '#3a2e44') : c}"/>`; }));
-  return `<svg viewBox="0 0 ${g[0].length} ${g.length}" style="width:${Math.round(g[0].length*k)}px;height:${Math.round(g.length*k)}px;shape-rendering:crispEdges;vertical-align:middle;flex:none" aria-hidden="true">${r}</svg>`; };
+  for (const [x, y, c, ch] of refine(g, PAL)) r += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${dark ? (ch === 'X' ? '#120c18' : '#3a2e44') : c}"/>`;
+  return `<svg viewBox="0 0 ${g[0].length * 2} ${g.length * 2}" style="width:${Math.round(g[0].length*k)}px;height:${Math.round(g.length*k)}px;shape-rendering:crispEdges;vertical-align:middle;flex:none" aria-hidden="true">${r}</svg>`; };
 // Rareté : chance de base sur 100 breloques (mission niveau 1) et couleur
 const RARE = [{n:'Commune', c:'#b8b0a0', w:70}, {n:'Peu commune', c:'#7cc060', w:22}, {n:'Rare', c:'#5fc8e0', w:7}, {n:'Épique', c:'#b98af0', w:0.9}, {n:'Légendaire', c:'#ffd23f', w:0.1}];
 const TRINKETS = [
@@ -1167,26 +1195,26 @@ function viewMap(snap){
   const o = M.pick != null ? M.offers[M.pick] : null;
   if (o && M.res){
     const sum = M.res.loot.reduce((a, k) => a + TK[k].v, 0);
-    mis = M.res.ok ? `<div class="win mis-res ok"><div class="ttl" style="color:var(--vit)">MISSION RÉUSSIE</div>
-        <div class="row">${pix(MK[o.t].g, 4)}<div class="grow col"><span class="name">${MK[o.t].name} · niv ${o.lvl}</span><span class="muted small">Chance : ${M.res.ch} %. Tu rapportes ${M.res.loot.length} breloque${M.res.loot.length > 1 ? 's' : ''} (valeur ${sum} or).</span></div></div>
+    mis = M.res.ok ? `<div class="win mis-res ok"><div class="mis-card">${misBg(o.t)}<div class="mis-in"><div class="ttl" style="color:#8ee07a">MISSION RÉUSSIE</div></div></div>
+        <div class="row"><div class="grow col"><span class="name">${MK[o.t].name} · niv ${o.lvl}</span><span class="muted small">Chance : ${M.res.ch} %. Tu rapportes ${M.res.loot.length} breloque${M.res.loot.length > 1 ? 's' : ''} (valeur ${sum} or).</span></div></div>
         <div class="row wrap" style="gap:10px">${M.res.loot.map(k => `<div class="loot" style="--rc:${RARE[TK[k].r].c}">${pix(TK[k].g, 4)}<span>${TK[k].name}</span></div>`).join('')}</div>
         <a class="btn sm pri" href="#marche" style="text-align:center;text-decoration:none">Aller vendre au marché</a></div>`
-      : `<div class="win mis-res"><div class="ttl" style="color:var(--accent2)">MISSION RATÉE</div>
-        <div class="row">${pix(MK[o.t].g, 4)}<div class="grow col"><span class="name">${MK[o.t].name} · niv ${o.lvl}</span><span class="muted small">Chance : ${M.res.ch} %. Tu reviens les mains vides. Demain, trois nouvelles missions t'attendent.</span></div></div></div>`;
+      : `<div class="win mis-res"><div class="mis-card">${misBg(o.t)}<div class="mis-in"><div class="ttl" style="color:#ff8a7a">MISSION RATÉE</div></div></div>
+        <div class="row"><div class="grow col"><span class="name">${MK[o.t].name} · niv ${o.lvl}</span><span class="muted small">Chance : ${M.res.ch} %. Tu reviens les mains vides. Demain, trois nouvelles missions t'attendent.</span></div></div></div>`;
   } else if (o){
     const pc = chanceOf(o.lvl, M.L, t, M.boost);
-    mis = `<div class="win"><div class="ttl" style="color:var(--accent)">EN ROUTE</div>
-      <div class="row">${pix(MK[o.t].g, 4)}<div class="grow col"><span class="name">${MK[o.t].name} · niv ${o.lvl}</span>
-      <span class="muted small">Retour ce soir à ${MIS_RETOUR} h. Chance actuelle : <b style="color:var(--accent)">${pc} %</b>${M.boost ? ' (boussole comprise)' : ''}.<br>Chaque quête quotidienne validée avant le retour l'augmente (×1,05 par quête, ×1,2 max).</span></div></div></div>`;
+    mis = `<div class="mis-card tall">${misBg(o.t)}<div class="mis-in col" style="align-items:stretch"><div class="ttl" style="color:var(--accent)">EN ROUTE</div>
+      <div class="row"><div class="grow col"><span class="name">${MK[o.t].name} · niv ${o.lvl}</span>
+      <span class="muted small">Retour ce soir à ${MIS_RETOUR} h. Chance actuelle : <b style="color:var(--accent)">${pc} %</b>${M.boost ? ' (boussole comprise)' : ''}.<br>Chaque quête quotidienne validée avant le retour l'augmente (×1,05 par quête, ×1,2 max).</span></div></div></div></div>`;
   } else if (!misOpen()){
     mis = `<div class="win flat"><div class="muted">Trop tard pour partir aujourd'hui : les missions se choisissent avant ${MIS_RETOUR} h. Trois nouvelles missions t'attendent demain matin.</div></div>`;
   } else {
     const nb = owned('boussole') || 0, nl = owned('lanterne') || 0;
     mis = `<div class="win flat"><div class="muted small">Choisis UNE mission. Tu pars maintenant et tu reviens ce soir à ${MIS_RETOUR} h avec le résultat. Chaque quête quotidienne validée d'ici là augmente ta chance (×1,05 par quête, ×1,2 max). Quêtes validées aujourd'hui : ${dailyDone(t)}.</div></div>
       ${M.offers.map((x, i) => { const pc = chanceOf(x.lvl, persoMis(), t, misBoost && nb > 0); const gap = x.lvl - persoMis();
-        return `<div class="win flat row mis">${pix(MK[x.t].g, 4)}<div class="grow col"><span class="name">${MK[x.t].name}</span>
-          <span class="small muted">Niveau ${x.lvl}${gap === 0 ? ' · ton niveau' : gap > 0 ? ` · +${gap}` : ` · ${gap}`} · ${1 + Math.floor((x.lvl - 1) / 3)} breloque${x.lvl > 3 ? 's' : ''} si réussite</span></div>
-          <div class="col" style="align-items:flex-end;gap:4px"><span class="ttl" style="color:${pc >= 75 ? 'var(--vit)' : pc >= 30 ? 'var(--accent)' : 'var(--accent2)'}">${pc} %</span><button class="btn sm pri" data-act="misGo" data-i="${i}">Partir</button></div></div>`; }).join('')}
+        return `<div class="mis-card">${misBg(x.t)}<div class="mis-in"><div class="grow col"><span class="name">${MK[x.t].name}</span>
+          <span class="small">Niveau ${x.lvl}${gap === 0 ? ' · ton niveau' : gap > 0 ? ` · +${gap}` : ` · ${gap}`} · ${1 + Math.floor((x.lvl - 1) / 3)} breloque${x.lvl > 3 ? 's' : ''} si réussite</span></div>
+          <div class="col" style="align-items:flex-end;gap:4px"><span class="ttl pct" style="color:${pc >= 75 ? '#8ee07a' : pc >= 30 ? 'var(--accent)' : '#ff8a7a'}">${pc} %</span><button class="btn sm pri" data-act="misGo" data-i="${i}">Partir</button></div></div></div>`; }).join('')}
       <div class="row wrap" style="gap:8px">${nb ? `<button class="btn sm ${misBoost ? 'pri' : ''}" data-act="misBoost">${pix(SK.boussole.g, 2)} Boussole ${misBoost ? 'prête' : 'rangée'} (${nb})</button>` : ''}
         ${nl ? `<button class="btn sm" data-act="misReroll">${pix(SK.lanterne.g, 2)} Relancer (${nl})</button>` : ''}</div>`;
   }
@@ -1200,12 +1228,13 @@ function viewMap(snap){
     <div class="muted small">Les silhouettes sombres restent à trouver. Il paraît qu'un coffre au trésor dort quelque part…</div></div>`;
   return `<div class="row"><div class="grow"><div class="ttl big">La map</div><div class="muted small">Touche la maison ou le village.</div></div>
       <div class="col" style="align-items:flex-end;gap:2px"><span class="ttl">${orTxt(S.gold)}</span><span class="muted small">${nBag} breloque${nBag > 1 ? 's' : ''} dans le sac</span></div></div>
-    <div class="map-box"><canvas id="mapcv" width="160" height="100"></canvas>
-      ${hot(0, 0, 100, 27, '', 'foret', 'Forêt')}${hot(84, 27, 16, 73, '', 'foret', 'Forêt')}${hot(6, 58, 22, 28, '#cabane', '', 'Ta cabane')}${hot(57, 42, 27, 34, '#marche', '', 'Le village et son marché')}
-      ${lab(4, 87, 'Maison')}${lab(60, 77, 'Village')}${lab(36, 6, 'Forêt · fermée')}</div><!--/tete-->
+    <div class="map-box"><canvas id="mapcv" width="320" height="200"></canvas>
+      ${hot(0, 0, 100, 30, '', 'foret', 'Forêt')}${hot(84, 30, 16, 70, '', 'foret', 'Forêt')}${hot(6, 60, 24, 30, '#cabane', '', 'Ta cabane')}${hot(56, 40, 27, 38, '#marche', '', 'Le village et son marché')}
+      ${lab(5, 90, 'Maison')}${lab(60, 80, 'Village')}${lab(36, 5, 'Forêt · fermée')}</div><!--/tete-->
     <div class="sec">Mission du jour</div>${mis}${hist}${coll}`;
 }
 let misBoost = true;
+const misBg = k => `<canvas class="mis-bg" width="300" height="120" data-k="${k}"></canvas>`;
 
 function viewMarche(snap){
   const groups = {}; S.bag.forEach(b => (groups[b.k] = groups[b.k] || []).push(b));
@@ -1292,7 +1321,8 @@ function render(){
   const parent = {force:'fiche', savoir:'fiche', sagesse:'fiche', strategie:'fiche', vitalite:'fiche', reglages:'fiche', cabane:'fiche', marche:'map'}[r] || r;
   const misNew = Object.values(S.mis || {}).some(M => M.res && !M.res.seen);
   if (r === 'map') for (const d in S.mis || {}) if (S.mis[d].res) S.mis[d].res.seen = true;
-  if (r === 'map'){ save(); const cv = document.getElementById('mapcv'); if (cv && typeof mapScene === 'function') mapScene(cv, skyMood()); }
+  if (r === 'map'){ save(); const cv = document.getElementById('mapcv'), mood = skyMood(); if (cv && typeof mapScene === 'function') mapScene(cv, mood);
+    document.querySelectorAll('canvas.mis-bg').forEach(c => missionScene(c, c.dataset.k, mood, today())); }
   document.getElementById('tabs').innerHTML = TABS.map(([k,l]) => `<a href="#${k}" class="${k===parent?'on':''}">${k===parent?HAND:''}${l}${k === 'map' && misNew && r !== 'map' ? '<b class="mdot"></b>' : ''}</a>`).join('');
   if (render.keepScroll) scroller().scrollTop = y; render.keepScroll = false;
   // Montée de niveau ?
