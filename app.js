@@ -10,7 +10,9 @@ const RULES = {
   semaine4: 10,        // bonus si 4 séances dans la semaine (lundi→dimanche)
   record: 25,          // bonus par nouveau record de charge (provisoire)
   etapeCours: 20,      // XP par étape de cours (provisoire)
-  pomo: 10,            // XP par bloc de 25 min de révision
+  pomo: 10,            // ancien : XP par bloc de 25 min (historique jusqu'au 30/11/2026)
+  revBloc: 20,         // XP par bloc de révision de 1 h 30
+  objectifRev: 3,      // blocs de 1 h 30 pour valider la quête quotidienne
   examen: 200,         // bonus par examen réussi
   page: 1,             // XP par page lue
   livre: 100,          // bonus par livre fini
@@ -100,7 +102,8 @@ const blank = () => ({
   courses:[],       // {id,name,url,folder,steps:{lu,fiche,quiz,rev}} (fiche = Appris, rev = Maîtrisé)
   folders:[],       // {id,name,parent}
   exams:[],         // {id,name,passed}
-  pomo:{},          // date → nombre de blocs de 25 min
+  pomo:{},          // ancien : date → nombre de blocs de 25 min (gardé pour l'historique)
+  revb:{},          // date → nombre de blocs de révision de 1 h 30
   outfit:{},
   theme:'pixel',
   sound:true,
@@ -202,7 +205,7 @@ function allSuccess(e){ return e.sets.length > 0 && e.sets.every(x => x === 1); 
 function dailyStatsOn(d){
   const out = [];
   if (dqShown('seance') && S.workouts.some(w => w.date === d)) out.push('for');
-  if (dqShown('rev') && (S.pomo[d] || 0) >= 2) out.push('sav');
+  if (dqShown('rev') && revDone(d)) out.push('sav');
   if (dqShown('lect') && S.pages.filter(p => p.date === d).reduce((a,p) => a + p.n, 0) >= RULES.objectifPages) out.push('sag');
   if (dqShown('puz') && S.puzzles.filter(p => p.date === d).length >= RULES.objectifPuzzles) out.push('str');
   for (const id in (S.dqDone || {})[d] || {}){ const x = S.dqDone[d][id]; if (x.stat && x.stat !== 'vit') out.push(x.stat); }   // quêtes quotidiennes perso
@@ -237,6 +240,7 @@ function computeEvents(){
   const SN = {lu:'lu', fiche:'appris', quiz:'quiz réussi', rev:'maîtrisé'};
   for (const c of S.courses) for (const k in SN) if (c.steps[k]) push(c.steps[k], 'sav', RULES.etapeCours, `${c.name} : ${SN[k]}`);
   for (const d in S.pomo) if (S.pomo[d] > 0) push(d, 'sav', S.pomo[d]*RULES.pomo, `Révision : ${S.pomo[d]} × 25 min`);
+  for (const d in S.revb || {}) if (S.revb[d] > 0) push(d, 'sav', S.revb[d]*RULES.revBloc, `Révision : ${S.revb[d]} × 1 h 30`);
   for (const q of S.tquests || []) if (q.done) push(q.done, q.stat, RULES.queteDemain, `Quête du jour : ${q.text}`);
   for (const d in S.dqDone || {}) for (const id in S.dqDone[d]){ const x = S.dqDone[d][id]; if (x.xp > 0) push(d, x.stat, x.xp, `Quête quotidienne : ${x.text}`); }
   for (const q of S.mquests || []) if (q.done && q.xp > 0 && q.stat) push(q.done, q.stat, q.xp, `Quête ${q.type === 'main' ? 'principale' : 'secondaire'} : ${q.text}`);
@@ -277,7 +281,7 @@ function activeDays(){
   Object.keys(S.kcal).forEach(d => S.kcal[d] > 0 && s.add(d));
   Object.keys(S.grade || {}).forEach(d => s.add(d));
   (S.mquests || []).forEach(q => q.done && s.add(q.done));
-  Object.keys(S.pomo).forEach(d => S.pomo[d] > 0 && s.add(d));
+  Object.keys(S.pomo).forEach(d => S.pomo[d] > 0 && s.add(d)); Object.keys(S.revb || {}).forEach(d => S.revb[d] > 0 && s.add(d));
   return s;
 }
 function retourToday(){
@@ -513,12 +517,15 @@ const protRow = on => `<div class="row">${check(on, 'prot')}${FLASK}<span class=
 /* ================= Écrans ================= */
 // Sur Quêtes et Fiche, la liste défile dans sa propre zone (85 % du haut de l'écran)
 const scroller = () => document.querySelector('.pane-scroll') || document.scrollingElement || document.documentElement;
-const BASE_DQ = [['seance','Séance de muscu','for'], ['rev','2 × 25 min de révision','sav'], ['lect','Pages de lecture','sag'], ['puz','Puzzles d\'échecs','str'], ['kcal','Ravitaillement','vit']];
+// Quête de révision : 3 blocs de 1 h 30 (avant le 30/11/2026 : 2 blocs de 25 min, gardés pour l'historique)
+const revOf = d => (S.revb || {})[d] || 0;
+const revDone = d => revOf(d) >= RULES.objectifRev || (S.pomo[d] || 0) >= 2 && !revOf(d) && d < '2026-12-01';
+const BASE_DQ = [['seance','Séance de muscu','for'], ['rev','3 × 1 h 30 de révision','sav'], ['lect','Pages de lecture','sag'], ['puz','Puzzles d\'échecs','str'], ['kcal','Ravitaillement','vit']];
 const dqShown = k => !(S.dqHide || {})[k];
 // Quêtes de base validées un jour donné : {seance:true, …}
 function baseDoneOn(t){
   const pagesT = S.pages.filter(p => p.date === t).reduce((a,p) => a + p.n, 0);
-  return {seance: S.workouts.some(x => x.date === t) || S.rest.includes(t), rev: (S.pomo[t] || 0) >= 2, lect: pagesT >= RULES.objectifPages,
+  return {seance: S.workouts.some(x => x.date === t) || S.rest.includes(t), rev: revDone(t), lect: pagesT >= RULES.objectifPages,
           puz: S.puzzles.filter(p => p.date === t).length >= RULES.objectifPuzzles, kcal: !!(S.grade || {})[t]};
 }
 function dailyDone(t = today()){
@@ -647,7 +654,7 @@ function viewJour(snap){
   const pagesT = S.pages.filter(p => p.date === t).reduce((a,p) => a + p.n, 0);
   const puzT = S.puzzles.filter(p => p.date === t).length;
   const kc = S.kcal[t] || '';
-  const pomo = S.pomo[t] || 0;
+  const rv = revOf(t);
   const book = S.books.find(b => !b.done);
   const q = (k, done, title, meta, xp, extra='') => `<div class="quest ${done?'dn':''}">
      ${check(done)}<div class="grow col"><div class="row"><span class="grow qt name">${title}</span><span class="xp">${xp}</span></div>
@@ -669,7 +676,7 @@ function viewJour(snap){
       : q('for', false, `Séance ${sessName(type)}`, progOf(type).ex.length ? `${progOf(type).ex.length} exercice${progOf(type).ex.length > 1 ? 's' : ''}` : 'Séance à composer : ajoute tes exercices', `+${RULES.seance}`,
           `<div class="row wrap"><a class="btn sm pri" href="#force">Ouvrir la séance</a><button class="btn sm ghost" data-act="rest">Repos prévu</button></div>`);
 
-  const qRev = q('sav', pomo >= 2, '2 × 25 min de révision', `${pomo} × 25 min aujourd'hui · +${RULES.pomo} XP par bloc, + les étapes de cours`, `+${2*RULES.pomo}`, pomoRow(pomo));
+  const qRev = q('sav', revDone(t), `${RULES.objectifRev} × 1 h 30 de révision`, `${rv} × 1 h 30 aujourd'hui · +${RULES.revBloc} XP par bloc, + les étapes de cours`, `+${RULES.objectifRev*RULES.revBloc}`, revRow(rv));
 
   const qLect = q('sag', pagesT >= RULES.objectifPages, `${RULES.objectifPages} pages de lecture`,
      book ? `${esc(book.title)} · ${pagesT} page${pagesT>1?'s':''} aujourd'hui` : 'Aucun livre en cours', `+${RULES.objectifPages}`,
@@ -731,13 +738,16 @@ function fold(id, title, body){
   const open = (S.fold || {})[id] !== false;
   return `<details class="win fold" id="fold-${id}" ${open ? 'open' : ''}><summary class="ttl">${title}</summary><div class="col" style="gap:8px;margin-top:6px">${body}</div></details>`;
 }
-function mqCount(type){ const l = (S.mquests || []).filter(q => q.type === type); return l.length ? ` · ${l.filter(q => q.done).length}/${l.length}` : ''; }
+// Une quête principale / secondaire validée disparaît de l'écran à minuit (son XP reste)
+const mqVisible = type => (S.mquests || []).filter(q => q.type === type && (!q.done || q.done >= today()));
+function mqCount(type){ const l = mqVisible(type); return l.length ? ` · ${l.filter(q => q.done).length}/${l.length}` : ''; }
 function mqList(type){
-  const l = (S.mquests || []).filter(q => q.type === type);
+  const l = mqVisible(type), old = (S.mquests || []).filter(q => q.type === type && q.done && q.done < today()).length;
   const items = l.map(q => `<div class="quest has-x ${q.done?'dn':''}"><button class="xdel" data-act="mqDel" data-id="${q.id}" aria-label="Supprimer">✕</button>${check(!!q.done, 'mqDone', `data-id="${q.id}"`)}<div class="grow col">
      <div class="row"><span class="grow qt name">${esc(q.text)}</span>${q.xp ? `<span class="xp">+${q.xp}</span>` : ''}</div>
      <div class="row">${q.stat ? `<span class="chip" style="background:var(--${q.stat})">${STATS.find(x=>x.k===q.stat).abbr}</span>` : ''}<span class="grow muted small">${q.done ? `Réussie le ${shortDate(q.done)}` : ''}</span></div></div></div>`).join('');
   return `${items || `<div class="muted small">Aucune quête pour l'instant.</div>`}
+    ${old ? `<div class="muted small">${old} quête${old>1?'s':''} déjà réussie${old>1?'s':''} et rangée${old>1?'s':''} (XP gardée).</div>` : ''}
     <div class="win flat col"><input placeholder="Nouvelle quête ${type === 'main' ? 'principale' : 'secondaire'}" data-in="mq-${type}" maxlength="120">
     <div class="row"><select data-in="mqs-${type}" class="sel">${STATS.filter(x => x.k !== 'vit').map(x => `<option value="${x.k}">${x.name}</option>`).join('')}</select>
     <input class="mid" type="number" inputmode="numeric" min="1" max="100" step="5" placeholder="XP" data-in="mqx-${type}"><span class="muted">XP</span>
@@ -893,8 +903,8 @@ function chargesTable(){
     `<div class="muted small">Charge proposée à la prochaine séance. Elle se met à jour toute seule après chaque séance.</div>`;
 }
 
-function pomoRow(pomo, link=true){
-  return `<div class="row wrap">${check(pomo>=1,'pomo','data-n="1"')}${check(pomo>=2,'pomo','data-n="2"')}<button class="btn sm" data-act="pomoPlus">+25 min</button>${pomo>2?`<button class="btn sm ghost" data-act="pomoMinus">−</button>`:''}${link?'<a class="link" href="#savoir">Mes cours ›</a>':''}</div>`;
+function revRow(n, link=true){
+  return `<div class="row wrap">${Array.from({length:RULES.objectifRev}, (_,i) => check(n >= i+1, 'revN', `data-n="${i+1}"`)).join('')}<button class="btn sm" data-act="revPlus">+1 h 30</button>${n>RULES.objectifRev?`<button class="btn sm ghost" data-act="revMinus">−</button>`:''}${link?'<a class="link" href="#savoir">Mes cours ›</a>':''}</div>`;
 }
 function folderStats(fid){
   // cours maîtrisés / total, sous-dossiers compris
@@ -923,9 +933,9 @@ function viewSavoir(snap, arg){
   const exams = S.exams.map(x => `<div class="row has-x" style="padding:6px 34px 6px 0"><button class="xdel" data-act="delExam" data-id="${x.id}" aria-label="Supprimer">✕</button><span class="grow name">${esc(x.name)}</span>
      ${x.passed ? `<span class="chip">RÉUSSI ${shortDate(x.passed)}</span><button class="btn sm ghost" data-act="examUndo" data-id="${x.id}">↺</button>`
                 : `<button class="btn sm" data-act="examOk" data-id="${x.id}">Réussi · +${RULES.examen}</button>`}</div>`).join('');
-  const pomo = S.pomo[t] || 0;
+  const rv = revOf(t);
   return `${statHead('sav', snap)}
-   <div class="win flat"><div class="qt">Révision aujourd'hui · ${pomo} × 25 min</div><div class="muted small">+${RULES.pomo} XP par bloc de 25 min</div>${pomoRow(pomo, false)}</div>
+   <div class="win flat"><div class="qt">Révision aujourd'hui · ${rv} × 1 h 30</div><div class="muted small">+${RULES.revBloc} XP par bloc de 1 h 30 · quête : ${RULES.objectifRev} blocs</div>${revRow(rv, false)}</div>
    <div class="sec">Mes cours · ${RULES.etapeCours} XP par étape</div>
    ${crumbs}
    <div class="win flat">${folders + courses || '<div class="muted small">Dossier vide. Ajoute un dossier ou un cours ci-dessous.</div>'}
@@ -1032,12 +1042,12 @@ function viewReglages(){
    <div class="win flat col"><div class="qt">Règles actuelles</div><div class="muted small">
      Niveau n d'une stat : 100 × n XP. Niveau perso : somme des niveaux Force, Savoir, Sagesse, Stratégie ÷ 4.<br>
      Force : ${RULES.seance} XP/séance (+${RULES.course} par course avant, +${RULES.course} par course après, +${RULES.proteine} avec la boisson protéinée) (charges gérées par toi, préremplies avec la dernière saisie), +${RULES.semaine4} à la 4e séance de la semaine, +${RULES.record} par record (charge plus lourde avec toutes les séries réussies).<br>
-     Savoir : ${RULES.pomo} XP par 25 min de révision, ${RULES.etapeCours} XP par étape de cours (lu, appris, quiz, maîtrisé), +${RULES.examen} par examen. Sagesse : ${RULES.page} XP/page, +${RULES.livre} par livre.<br>
+     Savoir : ${RULES.revBloc} XP par bloc de 1 h 30 de révision (quête : ${RULES.objectifRev} blocs), ${RULES.etapeCours} XP par étape de cours (lu, appris, quiz, maîtrisé), +${RULES.examen} par examen. Sagesse : ${RULES.page} XP/page, +${RULES.livre} par livre.<br>
      Stratégie : ${RULES.puzzles} XP par série de 10 puzzles. Ravitaillement : pas d'XP ; rang = moyenne de tes notes C/B/A/S sur 30 jours (jours sans note ignorés), lettre la plus proche. Il change l'allure du personnage.<br>
      Quête du lendemain réussie : +${RULES.queteDemain} XP. Quêtes principales et secondaires : l'XP et l'attribut que tu choisis (1 à 100 XP). Récompenses : un objet de garde-robe par niveau perso, du 1 au 10.<br>
      Aucune pénalité. Après ${RULES.absenceRetour} jours sans rien, l'XP du jour de reprise compte double.</div></div>
    <button class="btn danger" data-act="reset">Tout effacer</button>
-   <div class="muted small center">Life RPG · prototype v2.0</div>`;
+   <div class="muted small center">Life RPG · prototype v2.1</div>`;
 }
 
 /* ================= Rendu et routage ================= */
@@ -1110,9 +1120,9 @@ const val = name => { const el = document.querySelector(`[data-in="${name}"]`); 
 const ACTS = {
   rest(){ if (!S.rest.includes(today())) S.rest.push(today()); },
   unrest(){ S.rest = S.rest.filter(d => d !== today()); },
-  pomo(el){ const n = +el.dataset.n, t = today(), c = S.pomo[t] || 0; S.pomo[t] = c >= n ? n-1 : n; if (S.pomo[t] > c) toast(`+${RULES.pomo} XP Savoir`); },
-  pomoPlus(){ const t = today(); S.pomo[t] = (S.pomo[t] || 0) + 1; toast(`+${RULES.pomo} XP Savoir`); },
-  pomoMinus(){ const t = today(); S.pomo[t] = Math.max(0, (S.pomo[t] || 0) - 1); },
+  revN(el){ const n = +el.dataset.n, t = today(), c = revOf(t); S.revb = S.revb || {}; S.revb[t] = c >= n ? n-1 : n; if (S.revb[t] > c) toast(`+${(S.revb[t]-c)*RULES.revBloc} XP Savoir`); if (!S.revb[t]) delete S.revb[t]; },
+  revPlus(){ const t = today(); S.revb = S.revb || {}; S.revb[t] = revOf(t) + 1; toast(`+${RULES.revBloc} XP Savoir`); },
+  revMinus(){ const t = today(); S.revb = S.revb || {}; S.revb[t] = Math.max(0, revOf(t) - 1); if (!S.revb[t]) delete S.revb[t]; },
   cabAdd(el){ const o = CABANE.find(x => x.k === el.dataset.k); if (!o || persoLvl < o.lvl) return;
     S.cabane = S.cabane || {}; S.cabane[o.k] = true; toast(`${o.name} ajouté à ta cabane !`); },
   tqAdd(){ const text = val('tqtext'); if (!text) return toast('Écris ta quête'); const d = addDays(today(), 1);
