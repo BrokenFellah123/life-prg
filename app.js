@@ -324,7 +324,7 @@ const WARDROBE = {
   back:   [{v:'none', label:'Rien'}, {v:'cape', label:'Cape rouge', lvl:8}],
   shoes:  [{v:'white', label:'Baskets blanches', c:'#f5f1e6'}, {v:'black', label:'Baskets noires', c:'#2b2d42'},
            {v:'red', label:'Baskets rouges', c:'#ff5d5d'}, {v:'blue', label:'Baskets bleues', c:'#4fc3ff'},
-           {v:'gold', label:'Baskets dorées', c:'#ffd23f', lvl:9}, {v:'boots', label:'Bottes de voyage', c:'#6e4220', shop:220}],
+           {v:'gold', label:'Baskets dorées', c:'#ffd23f', lvl:9}, {v:'boots', label:'Bottes de voyage', c:'#8a5630', shop:220}],
 };
 const OUTFIT0 = {head:'none', face:'none', beard:'none', top:'none', bottom:'short-0', belt:'none', back:'none', shoes:'white'};
 const REWARDS = Object.entries(WARDROBE).flatMap(([part, l]) => l.filter(i => i.lvl).map(i => ({...i, part}))).sort((a,b) => a.lvl - b.lvl);
@@ -334,9 +334,13 @@ const wItem = (part, v) => { const it = WARDROBE[part].find(x => x.v === v); ret
 const shade = (hex, f=.75) => '#' + [1,3,5].map(i => Math.round(parseInt(hex.slice(i,i+2),16)*f).toString(16).padStart(2,'0')).join('');
 
 const curTier = () => (tierOf() || {letter:'B'}).letter;   // sans note = allure B
-function avatarSVG(stage, px, outfit = S.outfit || {}, pose = '', tier = curTier()){
+// Aperçu d'un habit (garde-robe, marché) : le perso en caleçon blanc, pieds nus, avec SEULEMENT cet habit (même pas encore débloqué)
+const NAKED = {head:'none', face:'none', beard:'none', top:'none', bottom:'brief', belt:'none', back:'none', shoes:'bare'};
+const PREVIEW_EXTRA = {brief:{v:'brief', label:'Caleçon', c:'#f5f1e6'}, bare:{v:'bare', label:'Pieds nus', c:'#f2c79a'}};
+const previewSVG = (part, v, px = 34) => avatarSVG(2, px, Object.assign({}, NAKED, {[part]: v}), '', 'B', true);
+function avatarSVG(stage, px, outfit = S.outfit || {}, pose = '', tier = curTier(), free = false){
   const o = Object.assign({}, OUTFIT0, outfit);
-  const it = {}; for (const k in OUTFIT0) it[k] = wItem(k, o[k]);
+  const it = {}; for (const k in OUTFIT0) it[k] = free ? (WARDROBE[k].find(x => x.v === o[k]) || PREVIEW_EXTRA[o[k]] || wItem(k, OUTFIT0[k])) : wItem(k, o[k]);
   const W = 32, H = 36, g = Array.from({length:H}, () => Array(W).fill(0));
   // codes : 1 peau tête/cou, 2 cheveux, 3 short, 4 relief torse, 5 chaussures, 6 torse, 7 haut du bras,
   // 8 avant-bras, 10 jambes, 11 relief jambes, 12 mains, 20+ accessoires
@@ -386,6 +390,7 @@ function avatarSVG(stage, px, outfit = S.outfit || {}, pose = '', tier = curTier
   for (let y = 20; y <= 23; y++) sym(y, wa + 1, 3);
   for (let y = 24; y <= 32; y++){ span(y, 15 - lw, 15, 10); span(y, 16, 16 + lw, 10); g[y][15] = 11; }
   for (let y = 33; y <= 34; y++){ span(y, 14 - lw, 15, 5); span(y, 16, 17 + lw, 5); }
+  if (it.shoes.v === 'boots') for (let y = 29; y <= 32; y++){ span(y, 15 - lw, 15, 5); span(y, 16, 16 + lw, 5); }   // bottes : montent sur le mollet
   // accessoires
   const top = it.top, bot = it.bottom;
   if (top.v === 'coat'){ for (let y = 10; y <= 13; y++){ g[y][14] = 26; g[y][17] = 26; } span(14, 14, 15, 26); g[15][15] = 26; }
@@ -436,10 +441,10 @@ document.addEventListener('toggle', e => {
 function wardrobeWin(){
   const o = Object.assign({}, OUTFIT0, S.outfit);
   const sw = (part, it) => {
-    if (!unlocked(it)) return `<div class="sw lock" title="${it.label}"><span class="ttl" style="font-size:7px">🔒 ${it.shop ? 'MARCHÉ' : 'NIV ' + it.lvl}</span><span class="small">${it.label}</span></div>`;
+    if (!unlocked(it)) return `<div class="sw lock" title="${it.label}">${previewSVG(part, it.v)}<span class="ttl" style="font-size:7px">🔒 ${it.shop ? 'MARCHÉ' : 'NIV ' + it.lvl}</span><span class="small">${it.label}</span></div>`;
     const on = wItem(part, o[part]).v === it.v;
     const v = on && it.lvl && OUTFIT0[part] !== it.v ? OUTFIT0[part] : it.v;   // retoucher une récompense portée = l'enlever
-    return `<button class="sw ${on?'on':''}" data-act="outfit" data-part="${part}" data-v="${v}" title="${it.label}" aria-label="${it.label}">${avatarSVG(2, 34, Object.assign({}, o, {[part]: it.v}))}</button>`;
+    return `<button class="sw ${on?'on':''}" data-act="outfit" data-part="${part}" data-v="${v}" title="${it.label}" aria-label="${it.label}">${previewSVG(part, it.v)}</button>`;
   };
   const grp = (part, prefix, title) => `<div class="small muted">${title}</div><div class="row wrap" style="gap:6px">${WARDROBE[part].filter(i => !i.lvl && i.v.startsWith(prefix)).map(i => sw(part, i)).join('')}</div>`;
   const rew = `<div class="small muted">Récompenses de niveau</div><div class="row wrap" style="gap:6px">${REWARDS.map(i => sw(i.part, i)).join('')}</div>`;
@@ -1051,7 +1056,7 @@ function viewReglages(){
      Quête du lendemain réussie : +${RULES.queteDemain} XP. Quêtes principales et secondaires : l'XP et l'attribut que tu choisis (1 à 100 XP). Récompenses : un objet de garde-robe par niveau perso, du 1 au 10.<br>
      Aucune pénalité. Après ${RULES.absenceRetour} jours sans rien, l'XP du jour de reprise compte double.</div></div>
    <button class="btn danger" data-act="reset">Tout effacer</button>
-   <div class="muted small center">Life RPG · prototype v2.2</div>`;
+   <div class="muted small center">Life RPG · prototype v2.2.1</div>`;
 }
 
 /* ================= v2.2 : la Map, les missions, les breloques, l'or et le marché ================= */
@@ -1215,7 +1220,7 @@ function viewMarche(snap){
   const row = (icon, name, desc, price, right) => `<div class="row shop-row">${icon}<div class="grow col"><span class="name">${name}</span><span class="muted small">${desc}</span><span class="small">${orTxt(price)}</span></div>${right}</div>`;
   const objets = SHOP.filter(o => o.kind === 'conso' || o.kind === 'perm').map(o => row(pix(o.g, 4), o.name, o.desc + (o.kind === 'conso' && owned(o.k) ? ` Tu en as ${owned(o.k)}.` : ''), o.price,
       o.kind === 'perm' && owned(o.k) ? '<span class="ttl" style="color:var(--vit)">✓</span>' : buyBtn(o.k, o.price))).join('');
-  const tenues = shopTenues().map(i => row(`<div class="sw" style="pointer-events:none">${avatarSVG(2, 34, Object.assign({}, OUTFIT0, S.outfit, {[i.part]: i.v}))}</div>`, i.label, 'Pour ta garde-robe (Fiche).', i.shop,
+  const tenues = shopTenues().map(i => row(`<div class="sw" style="pointer-events:none">${previewSVG(i.part, i.v, 40)}</div>`, i.label, 'Pour ta garde-robe (Fiche).', i.shop,
       owned('w:' + i.v) ? '<span class="ttl" style="color:var(--vit)">✓</span>' : buyBtn('w:' + i.v, i.shop))).join('');
   const decos = SHOP.filter(o => o.kind === 'deco').map(o => row(pix(o.g, 4), o.name, o.desc, o.price, owned(o.k) ? '<span class="ttl" style="color:var(--vit)">✓</span>' : buyBtn(o.k, o.price))).join('');
   const titres = SHOP.filter(o => o.kind === 'titre').map(o => { const k = o.k.slice(2), on = S.title === k;
