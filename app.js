@@ -1134,7 +1134,7 @@ function viewReglages(){
      Aucune pénalité. Après ${RULES.absenceRetour} jours sans rien, l'XP du jour de reprise compte double.</div></div>
    <div class="win flat col"><div class="qt">Crédits de la carte</div><div class="muted small">Données © les contributeurs d'OpenStreetMap (licence ODbL), tuiles OpenFreeMap, affichage MapLibre. Sons : Kenney (CC0).</div></div>
    <button class="btn danger" data-act="reset">Tout effacer</button>
-   <div class="muted small center">Life RPG · prototype v2.6.1</div>`;
+   <div class="muted small center">Life RPG · prototype v2.7</div>`;
 }
 
 /* ================= v2.2 : la Map, les missions, les breloques, l'or et le marché ================= */
@@ -1414,16 +1414,32 @@ function ensureMap(){
   if (!S.mapView && (S.pins || []).length){ const b = new maplibregl.LngLatBounds(); S.pins.forEach(p => b.extend([p.lng, p.lat])); LMAP.fitBounds(b, {padding: 60, maxZoom: 16, duration: 0}); }
   return LMAP;
 }
+const ICO = d => `<svg viewBox="0 0 9 9" width="16" height="16" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="${d}"/></svg>`;
+const ICO_X = 'M1 1h2v1h1v1h1V2h1V1h2v2H7v1H6v1h1v1h1v2H6V7H5V6H4v1H3v1H1V6h1V5h1V4H2V3H1z';
+const ICO_DOTS = 'M0 3h2v2H0zM3.5 3h2v2h-2zM7 3h2v2H7z';
+// Petite croix et menu « ... » des bulles (hors du système d'actions : rien à sauvegarder)
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-pop]'); const open = document.querySelectorAll('.pop2 .ph-menu:not([hidden])');
+  if (!t){ open.forEach(m => { if (!m.contains(e.target)) m.hidden = true; }); return; }
+  e.preventDefault(); e.stopPropagation();
+  if (t.dataset.pop === 'x') closePops();
+  else { const m = t.parentNode.querySelector('.ph-menu'); m.hidden = !m.hidden; }
+}, true);
 function drawPins(){
   if (!LMAP) return; pinMarkers.forEach(m => m.remove()); pinMarkers = [];
   (S.pins || []).forEach(p => {
     if (pinMode && pinMode.id === p.id) return;   // celle qu'on déplace est dessinée au centre
     const t = PT[p.type] || PT.autre;
-    const pop = new maplibregl.Popup({offset: 50, anchor: 'bottom', className: 'pop-wrap', maxWidth: '280px'}).setHTML(`<div class="pop"><div class="row" style="gap:6px">${pix(t.g, 2)}<div class="col grow"><b>${esc(p.name)}</b><span class="pt">${esc(t.name.split(' (')[0])}</span></div>
-      ${p.photo ? `<img class="ph-thumb" src="${p.photo}" alt="Photo" data-act="photoView" data-id="${p.id}">` : ''}</div>
-      <div class="row" style="gap:4px;margin-top:6px;flex-wrap:nowrap">${p.type === 'maison' ? '<a class="pb pri cab-link" href="#cabane">Entrer</a>' : ''}
-      <button class="pb" data-act="pinEdit" data-id="${p.id}">Modifier</button><button class="pb" data-act="pinMove" data-id="${p.id}">Déplacer</button><button class="pb" data-act="photoCam" data-id="${p.id}">Photo</button><button class="pb danger" data-act="pinDel" data-id="${p.id}" aria-label="Supprimer" title="Supprimer">X</button></div></div>`);
-    pop.on('open', () => LMAP.easeTo({center: [p.lng, p.lat], offset: [0, Math.round(mapDiv.clientHeight * .25)], duration: 250}));   // la bulle tient au-dessus de l'épingle
+    const media = p.photo ? `<img class="ph-pop" src="${p.photo}" alt="Photo" data-act="photoView" data-id="${p.id}">` : `<div class="ph-none">${pix(t.g, 3)}</div>`;
+    const pop = new maplibregl.Popup({offset: 50, anchor: 'bottom', className: 'pop-wrap', maxWidth: '200px', closeButton: false}).setHTML(`<div class="pop pop2">
+      <div class="pop-hd"><b>${esc(p.name)}</b><span class="pt">${esc(t.name.split(' (')[0])}</span></div>
+      <div class="ph-wrap">${media}
+        <button class="ph-ic sm ph-close" data-pop="x" aria-label="Fermer">${ICO(ICO_X)}</button>
+        <button class="ph-ic sm ph-more" data-pop="more" aria-label="Options">${ICO(ICO_DOTS)}</button>
+        <div class="ph-menu" hidden><button data-act="pinMove" data-id="${p.id}">Déplacer</button><button data-act="pinEdit" data-id="${p.id}">Modifier</button><button data-act="photoCam" data-id="${p.id}">${p.photo ? 'Changer la photo' : 'Prendre une photo'}</button><button class="dg" data-act="pinDel" data-id="${p.id}">Supprimer</button></div>
+        ${p.type === 'maison' ? '<a class="pb pri cab-link pop-in" href="#cabane">Entrer</a>' : ''}
+      </div></div>`);
+    pop.on('open', () => LMAP.easeTo({center: [p.lng, p.lat], offset: [0, Math.max(0, Math.round(mapDiv.clientHeight / 2 - 62))], duration: 250}));   // la bulle tient au-dessus de l'épingle
     pinMarkers.push(new maplibregl.Marker({element: pinEl(p), anchor: 'top', offset: [0, -36]})   // la pointe de l'épingle est sur le lieu exact
       .setLngLat([p.lng, p.lat]).setPopup(pop).addTo(LMAP));
   });
@@ -1522,14 +1538,21 @@ function photoView(pinId){
   const p = (S.pins || []).find(x => x.id === pinId); if (!p || !p.photo) return;
   document.querySelector('.modal')?.remove();
   const m = document.createElement('div'); m.className = 'modal';
-  m.innerHTML = `<div class="win dlg ph-dlg"><div class="ttl" style="color:var(--accent)">${esc(p.name)}</div><img class="ph-big" src="${p.photo}" alt="">
-    <div class="pbtns"><button class="btn" data-c="x">Fermer</button><button class="btn" data-c="retake">Reprendre</button><button class="btn danger full" data-c="del">Supprimer la photo</button></div></div>`;
+  m.innerHTML = `<div class="win dlg ph-dlg"><div class="ttl" style="color:var(--accent)">${esc(p.name)}</div>
+    <div class="ph-wrap"><img class="ph-big" src="${p.photo}" alt="">
+      <button class="ph-ic ph-close" data-c="x" aria-label="Fermer">${ICO(ICO_X)}</button>
+      <button class="ph-ic ph-more" data-c="more" aria-label="Options">${ICO(ICO_DOTS)}</button>
+      <div class="ph-menu" hidden><button data-c="retake">Reprendre</button><button class="dg" data-c="del">Supprimer</button></div>
+    </div></div>`;
+  const menu = m.querySelector('.ph-menu'), del = m.querySelector('[data-c=del]');
   m.addEventListener('click', ev => {
     ev.stopPropagation(); const c = ev.target.closest('[data-c]')?.dataset.c;
     if (c === 'x' || ev.target === m) m.remove();
+    else if (c === 'more'){ menu.hidden = !menu.hidden; delete del.dataset.sure; del.textContent = 'Supprimer'; }
     else if (c === 'retake'){ m.remove(); photoCam(p.id); }
-    else if (c === 'del'){ if (ev.target.closest('[data-c]').dataset.sure){ delete p.photo; m.remove(); toast('Photo supprimée'); commit(); }
-      else { const b = ev.target.closest('[data-c]'); b.dataset.sure = '1'; b.textContent = 'Sûr ? Touche encore'; } }
+    else if (c === 'del'){ if (del.dataset.sure){ delete p.photo; m.remove(); toast('Photo supprimée'); commit(); }
+      else { del.dataset.sure = '1'; del.textContent = 'Sûr ?'; } }
+    else if (!menu.hidden && !ev.target.closest('.ph-menu')) menu.hidden = true;
   });
   document.body.appendChild(m);
 }
