@@ -1134,7 +1134,7 @@ function viewReglages(){
      Aucune pénalité. Après ${RULES.absenceRetour} jours sans rien, l'XP du jour de reprise compte double.</div></div>
    <div class="win flat col"><div class="qt">Crédits de la carte</div><div class="muted small">Données © les contributeurs d'OpenStreetMap (licence ODbL), tuiles OpenFreeMap, affichage MapLibre. Sons : Kenney (CC0).</div></div>
    <button class="btn danger" data-act="reset">Tout effacer</button>
-   <div class="muted small center">Life RPG · prototype v2.7.2</div>`;
+   <div class="muted small center">Life RPG · prototype v2.7.3</div>`;
 }
 
 /* ================= v2.2 : la Map, les missions, les breloques, l'or et le marché ================= */
@@ -1474,15 +1474,16 @@ function geoStop(){ if (geoWatch != null){ navigator.geolocation.clearWatch(geoW
 // Hauteur de la carte calculée pour que le haut fixe ne déborde jamais (Safari ne rétrécit pas toujours la carte tout seul)
 function fitMap(){
   const box = document.querySelector('.map-box.real'), head = box && box.closest('.pane-head'); if (!head) return;
-  const room = head.parentElement.clientHeight * 0.62 - (head.scrollHeight - box.offsetHeight) - 12;
+  const room = head.parentElement.clientHeight * 0.62 - (head.scrollHeight - box.offsetHeight) - 24;
   box.style.height = Math.round(Math.max(170, Math.min(360, innerHeight * 0.46, room))) + 'px';
   if (LMAP) LMAP.resize();
 }
 addEventListener('resize', () => { if (document.querySelector('.map-box.real')) fitMap(); });
+document.fonts && document.fonts.ready.then(() => { if (document.querySelector('.map-box.real')) fitMap(); });
 function mountMap(r){
   if (r !== 'map'){ geoStop(); mePos = null; if (meMarker){ meMarker.remove(); meMarker = null; } return; }
   const slot = document.getElementById('mapslot'); if (!slot || !ensureMap()) return;
-  slot.appendChild(mapDiv); fitMap();
+  slot.appendChild(mapDiv); fitMap(); setTimeout(fitMap, 400);
   mapDiv.classList.toggle('nuit', skyMood() === 'nuit'); mapDiv.classList.toggle('placing', !!pinMode);
   LMAP.resize(); setTimeout(() => LMAP.resize(), 50);
   drawPins(); drawMe();

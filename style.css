@@ -396,3 +396,6 @@ html,body,button,a,input,textarea,select,.btn,.fab,.maplibregl-ctrl button{touch
 .ph-thumb{display:block;flex:none;width:64px;height:48px;image-rendering:pixelated;image-rendering:crisp-edges;border:2px solid #d9a35a;cursor:pointer}
 .ph-big{display:block;width:100%;max-width:100%;box-sizing:border-box;aspect-ratio:4/3;image-rendering:pixelated;image-rendering:crisp-edges;border:3px solid #1a1222;box-shadow:0 0 0 2px #d9a35a}
 .pop2 .ph-menu:not([hidden])~.pop-in{display:none}
+/* v2.7.3 : la carte ne passe plus jamais sous le bord du haut fixe (taille calculée en JS, marge en bas) */
+.pane-head:has(.map-box.real){max-height:none;overflow:visible;padding-bottom:12px}
+.map-box.real .map-fab{bottom:12px}
