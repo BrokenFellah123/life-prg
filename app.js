@@ -1134,7 +1134,7 @@ function viewReglages(){
      Aucune pénalité. Après ${RULES.absenceRetour} jours sans rien, l'XP du jour de reprise compte double.</div></div>
    <div class="win flat col"><div class="qt">Crédits de la carte</div><div class="muted small">Données © les contributeurs d'OpenStreetMap (licence ODbL), tuiles OpenFreeMap, affichage MapLibre. Sons : Kenney (CC0).</div></div>
    <button class="btn danger" data-act="reset">Tout effacer</button>
-   <div class="muted small center">Life RPG · prototype v2.10</div>`;
+   <div class="muted small center">Life RPG · prototype v2.10.1</div>`;
 }
 
 /* ================= v2.2 : la Map, les missions, les breloques, l'or et le marché ================= */
@@ -1687,6 +1687,15 @@ const HAND = (() => { const g = ['Xo...','Xoo..','Xooo.','Xoooo','Xooo.','Xoo..'
 let lastLevels = null;
 function route(){ const r = location.hash.slice(1).split('/')[0]; return VIEWS[r] ? r : 'jour'; }
 const routeArg = () => decodeURIComponent(location.hash.slice(1).split('/')[1] || '');
+/* v2.10.1 : bug iOS. Quand le clavier (ou la roue d'un menu) s'ouvre, Safari fait défiler toute la page pour montrer le champ ;
+   à la fermeture, il la laisse parfois décalée : l'écran (en position fixe) est redessiné au bon endroit
+   mais les zones de toucher restent décalées. On remet la page à zéro dès qu'aucun champ n'est actif. */
+const vvFix = () => { const a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+  if (!document.body.classList.contains('has-scene') && !document.body.classList.contains('paned')) return;   // pages qui défilent normalement : on n'y touche pas
+  if (window.scrollY || window.scrollX || document.documentElement.scrollTop || document.body.scrollTop){ window.scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; } };
+document.addEventListener('focusout', () => { setTimeout(vvFix, 50); setTimeout(vvFix, 400); });
+if (window.visualViewport) visualViewport.addEventListener('resize', () => setTimeout(vvFix, 80));
+addEventListener('scroll', () => { clearTimeout(vvFix.t); vvFix.t = setTimeout(vvFix, 250); }, {passive: true});
 function render(){
   // Séance d'un jour passé jamais commencée : on l'oublie
   if (S.cur && S.cur.date !== today() && !Object.values(S.cur.ex).some(e => e.sets.some(x => x))) S.cur = null;
@@ -1713,6 +1722,7 @@ function render(){
     document.querySelectorAll('canvas.mis-bg').forEach(c => missionScene(c, c.dataset.k, mood, today())); }
   document.getElementById('tabs').innerHTML = TABS.map(([k,l]) => `<a href="#${k}" class="${k===parent?'on':''}">${k===parent?HAND:''}${l}${k === 'map' && misNew && r !== 'map' ? '<b class="mdot"></b>' : ''}</a>`).join('');
   if (render.keepScroll) scroller().scrollTop = y; render.keepScroll = false;
+  setTimeout(vvFix, 0);   // un champ remplacé par le rendu ne déclenche pas toujours « focusout »
   // Montée de niveau ?
   if (lastLevels){ for (const s of STATS) if (s.k !== 'vit' && snap.lv[s.k].lvl > lastLevels[s.k]) toast(`★ ${s.name} niveau ${snap.lv[s.k].lvl} ! ★`, 'lvl', 4000); }
   if (lastLevels && snap.perso > lastLevels.perso){
