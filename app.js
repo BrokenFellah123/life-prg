@@ -1134,7 +1134,7 @@ function viewReglages(){
      Aucune pénalité. Après ${RULES.absenceRetour} jours sans rien, l'XP du jour de reprise compte double.</div></div>
    <div class="win flat col"><div class="qt">Crédits de la carte</div><div class="muted small">Données © les contributeurs d'OpenStreetMap (licence ODbL), tuiles OpenFreeMap, affichage MapLibre. Sons : Kenney (CC0).</div></div>
    <button class="btn danger" data-act="reset">Tout effacer</button>
-   <div class="muted small center">Life RPG · prototype v2.7.1</div>`;
+   <div class="muted small center">Life RPG · prototype v2.7.2</div>`;
 }
 
 /* ================= v2.2 : la Map, les missions, les breloques, l'or et le marché ================= */
@@ -1471,10 +1471,18 @@ function geoStart(center){
 }
 function geoStop(){ if (geoWatch != null){ navigator.geolocation.clearWatch(geoWatch); geoWatch = null; } }
 // Attache la carte (créée une seule fois) à sa place dans l'onglet Map ; ailleurs, elle est rangée et la position n'est plus suivie
+// Hauteur de la carte calculée pour que le haut fixe ne déborde jamais (Safari ne rétrécit pas toujours la carte tout seul)
+function fitMap(){
+  const box = document.querySelector('.map-box.real'), head = box && box.closest('.pane-head'); if (!head) return;
+  const room = head.parentElement.clientHeight * 0.62 - (head.scrollHeight - box.offsetHeight) - 12;
+  box.style.height = Math.round(Math.max(170, Math.min(360, innerHeight * 0.46, room))) + 'px';
+  if (LMAP) LMAP.resize();
+}
+addEventListener('resize', () => { if (document.querySelector('.map-box.real')) fitMap(); });
 function mountMap(r){
   if (r !== 'map'){ geoStop(); mePos = null; if (meMarker){ meMarker.remove(); meMarker = null; } return; }
   const slot = document.getElementById('mapslot'); if (!slot || !ensureMap()) return;
-  slot.appendChild(mapDiv);
+  slot.appendChild(mapDiv); fitMap();
   mapDiv.classList.toggle('nuit', skyMood() === 'nuit'); mapDiv.classList.toggle('placing', !!pinMode);
   LMAP.resize(); setTimeout(() => LMAP.resize(), 50);
   drawPins(); drawMe();

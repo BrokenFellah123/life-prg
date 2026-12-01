@@ -327,7 +327,7 @@ details.jpage .jtext{white-space:pre-wrap;margin-top:6px;line-height:1.4}
 .pin-in{width:100%}
 #carte .pop-wrap a.btn{color:#fff7e6;text-decoration:none}#carte .pop-wrap a.btn.pri{color:#1a1222}
 /* v2.5.4 : boutons posés sur la carte, crédits discrets */
-.map-box.real{height:min(46vh,360px);height:min(46dvh,360px)}
+.map-box.real{height:min(46vh,360px);height:min(46dvh,360px);flex:none}
 .map-fab{position:absolute;left:8px;bottom:8px;z-index:3;display:flex;gap:8px}
 .fab{font-family:var(--fd);font-size:10px;line-height:1;padding:12px 12px;min-height:44px;background:#2a1c14;color:#ffcf7a;border:2px solid #1a1222;box-shadow:0 0 0 2px #d9a35a,0 3px 0 2px rgba(0,0,0,.4);cursor:pointer}
 .fab.pri{background:#ffcf7a;color:#1a1222}
