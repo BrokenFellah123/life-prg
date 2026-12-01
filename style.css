@@ -346,3 +346,13 @@ html,body,button,a,input,textarea,select,.btn,.fab,.maplibregl-ctrl button{touch
 .map-cross .pin{animation:pinbob 1s ease-in-out infinite}
 .map-cross i{position:absolute;left:50%;top:34px;width:8px;height:4px;margin-left:-4px;border-radius:50%;background:rgba(26,18,34,.45)}
 @keyframes pinbob{0%,100%{transform:translateY(-2px)}50%{transform:translateY(-6px)}}
+/* v2.5.8 : bulle d'établissement compacte */
+.pop-wrap .maplibregl-popup-content{padding:7px 9px;font-size:15px;line-height:1.1}
+.pop-wrap .maplibregl-popup-close-button{font-size:16px;padding:0 4px;line-height:16px}
+.pop b{font-weight:normal;color:#ffcf7a;padding-right:12px}
+.pop .pt{font-size:13px;color:#c8b8a8}
+.pb{font-family:var(--fd);font-size:7px;line-height:1;padding:6px 6px;background:#3a2a1a;color:#fff7e6;border:1px solid #d9a35a;cursor:pointer;text-decoration:none;display:inline-block}
+.pb.pri{background:#ffcf7a;color:#1a1222}
+.pb.danger{border-color:#ff6b5a;color:#ff8a7a;background:transparent}
+#carte .pop-wrap a.pb{color:#1a1222;text-decoration:none}
+.pb{padding:6px 5px;white-space:nowrap}

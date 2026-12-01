@@ -1134,7 +1134,7 @@ function viewReglages(){
      Aucune pénalité. Après ${RULES.absenceRetour} jours sans rien, l'XP du jour de reprise compte double.</div></div>
    <div class="win flat col"><div class="qt">Crédits de la carte</div><div class="muted small">Données © les contributeurs d'OpenStreetMap (licence ODbL), tuiles OpenFreeMap, affichage MapLibre. Sons : Kenney (CC0).</div></div>
    <button class="btn danger" data-act="reset">Tout effacer</button>
-   <div class="muted small center">Life RPG · prototype v2.5.7</div>`;
+   <div class="muted small center">Life RPG · prototype v2.5.8</div>`;
 }
 
 /* ================= v2.2 : la Map, les missions, les breloques, l'or et le marché ================= */
@@ -1419,10 +1419,10 @@ function drawPins(){
   (S.pins || []).forEach(p => {
     if (pinMode && pinMode.id === p.id) return;   // celle qu'on déplace est dessinée au centre
     const t = PT[p.type] || PT.autre;
-    const pop = new maplibregl.Popup({offset: 56, anchor: 'bottom', className: 'pop-wrap', maxWidth: '280px'}).setHTML(`<div class="pop"><div class="row" style="gap:8px">${pix(t.g, 3)}<div class="col"><b>${esc(p.name)}</b><span class="small">${esc(t.name)}</span></div></div>
-      <div class="row wrap" style="gap:6px;margin-top:8px">${p.type === 'maison' ? '<a class="btn sm pri cab-link" href="#cabane">Entrer dans la cabane</a><a class="btn sm" href="#marche">Le marché</a><button class="btn sm" data-act="goMis">Missions</button>' : ''}
-      <button class="btn sm" data-act="pinEdit" data-id="${p.id}">Modifier</button><button class="btn sm" data-act="pinMove" data-id="${p.id}">Déplacer</button><button class="btn sm danger" data-act="pinDel" data-id="${p.id}">Supprimer</button></div></div>`);
-    pop.on('open', () => LMAP.easeTo({center: [p.lng, p.lat], offset: [0, Math.round(mapDiv.clientHeight * .32)], duration: 250}));   // la bulle tient au-dessus de l'épingle
+    const pop = new maplibregl.Popup({offset: 50, anchor: 'bottom', className: 'pop-wrap', maxWidth: '280px'}).setHTML(`<div class="pop"><div class="row" style="gap:6px">${pix(t.g, 2)}<div class="col"><b>${esc(p.name)}</b><span class="pt">${esc(t.name.split(' (')[0])}</span></div></div>
+      <div class="row" style="gap:4px;margin-top:6px;flex-wrap:nowrap">${p.type === 'maison' ? '<a class="pb pri cab-link" href="#cabane">Entrer</a>' : ''}
+      <button class="pb" data-act="pinEdit" data-id="${p.id}">Modifier</button><button class="pb" data-act="pinMove" data-id="${p.id}">Déplacer</button><button class="pb danger" data-act="pinDel" data-id="${p.id}" aria-label="Supprimer" title="Supprimer">✕</button></div></div>`);
+    pop.on('open', () => LMAP.easeTo({center: [p.lng, p.lat], offset: [0, Math.round(mapDiv.clientHeight * .25)], duration: 250}));   // la bulle tient au-dessus de l'épingle
     pinMarkers.push(new maplibregl.Marker({element: pinEl(p), anchor: 'top', offset: [0, -36]})   // la pointe de l'épingle est sur le lieu exact
       .setLngLat([p.lng, p.lat]).setPopup(pop).addTo(LMAP));
   });
