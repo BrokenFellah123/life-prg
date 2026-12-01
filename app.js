@@ -1133,7 +1133,7 @@ function viewReglages(){
      Quête du lendemain réussie : +${RULES.queteDemain} XP. Quêtes principales et secondaires : l'XP et l'attribut que tu choisis (1 à 100 XP). Récompenses : un objet de garde-robe par niveau perso, du 1 au 10.<br>
      Aucune pénalité. Après ${RULES.absenceRetour} jours sans rien, l'XP du jour de reprise compte double.</div></div>
    <button class="btn danger" data-act="reset">Tout effacer</button>
-   <div class="muted small center">Life RPG · prototype v2.5.2</div>`;
+   <div class="muted small center">Life RPG · prototype v2.5.3</div>`;
 }
 
 /* ================= v2.2 : la Map, les missions, les breloques, l'or et le marché ================= */
@@ -1413,9 +1413,10 @@ function drawPins(){
   if (!LMAP) return; pinMarkers.forEach(m => m.remove()); pinMarkers = [];
   (S.pins || []).forEach(p => {
     const t = PT[p.type] || PT.autre;
-    const pop = new maplibregl.Popup({offset: 36, className: 'pop-wrap', maxWidth: '280px'}).setHTML(`<div class="pop"><div class="row" style="gap:8px">${pix(t.g, 3)}<div class="col"><b>${esc(p.name)}</b><span class="small">${esc(t.name)}</span></div></div>
+    const pop = new maplibregl.Popup({offset: 56, anchor: 'bottom', className: 'pop-wrap', maxWidth: '280px'}).setHTML(`<div class="pop"><div class="row" style="gap:8px">${pix(t.g, 3)}<div class="col"><b>${esc(p.name)}</b><span class="small">${esc(t.name)}</span></div></div>
       <div class="row wrap" style="gap:6px;margin-top:8px">${p.type === 'maison' ? '<a class="btn sm pri cab-link" href="#cabane">Entrer dans la cabane</a><a class="btn sm" href="#marche">Le marché</a><button class="btn sm" data-act="goMis">Missions</button>' : ''}
       <button class="btn sm" data-act="pinEdit" data-id="${p.id}">Modifier</button><button class="btn sm danger" data-act="pinDel" data-id="${p.id}">Supprimer</button></div></div>`);
+    pop.on('open', () => LMAP.easeTo({center: [p.lng, p.lat], offset: [0, Math.round(mapDiv.clientHeight * .32)], duration: 250}));   // la bulle tient au-dessus de l'épingle
     pinMarkers.push(new maplibregl.Marker({element: pinEl(p), anchor: 'bottom'}).setLngLat([p.lng, p.lat]).setPopup(pop).addTo(LMAP));
   });
 }
