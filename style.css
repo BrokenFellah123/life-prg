@@ -340,3 +340,9 @@ body[data-route=map] #sky::before,body[data-route=marche] #sky::before{opacity:0
 .map-box.real .map-hint{left:8px;right:52px;top:8px;transform:none;width:auto;max-width:none;white-space:normal;text-align:center;line-height:1.6}
 /* v2.5.5 : pas de zoom de page par double appui (Safari iOS) */
 html,body,button,a,input,textarea,select,.btn,.fab,.maplibregl-ctrl button{touch-action:manipulation}
+.map-hint.err{background:#ff8a7a;font-size:8px}
+/* v2.5.6 : épingle fixe au centre pendant qu'on place ou déplace un lieu */
+.map-cross{position:absolute;left:50%;top:50%;z-index:3;pointer-events:none;transform:translate(-50%,-36px)}
+.map-cross .pin{animation:pinbob 1s ease-in-out infinite}
+.map-cross i{position:absolute;left:50%;top:34px;width:8px;height:4px;margin-left:-4px;border-radius:50%;background:rgba(26,18,34,.45)}
+@keyframes pinbob{0%,100%{transform:translateY(-2px)}50%{transform:translateY(-6px)}}

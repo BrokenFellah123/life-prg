@@ -1134,7 +1134,7 @@ function viewReglages(){
      Aucune pénalité. Après ${RULES.absenceRetour} jours sans rien, l'XP du jour de reprise compte double.</div></div>
    <div class="win flat col"><div class="qt">Crédits de la carte</div><div class="muted small">Données © les contributeurs d'OpenStreetMap (licence ODbL), tuiles OpenFreeMap, affichage MapLibre. Sons : Kenney (CC0).</div></div>
    <button class="btn danger" data-act="reset">Tout effacer</button>
-   <div class="muted small center">Life RPG · prototype v2.5.5</div>`;
+   <div class="muted small center">Life RPG · prototype v2.5.7</div>`;
 }
 
 /* ================= v2.2 : la Map, les missions, les breloques, l'or et le marché ================= */
@@ -1277,20 +1277,21 @@ function viewMap(snap){
       ? `<div title="${esc(x.name)}" style="--rc:${RARE[x.r].c}">${pix(x.g, 3)}</div>` : `<div title="Inconnue">${pix(x.g, 3, true)}</div>`).join('')}</div>
     <div class="muted small">Les silhouettes sombres restent à trouver. Il paraît qu'un coffre au trésor dort quelque part…</div></div>`;
   const pins = (S.pins || []).slice().sort((a, b) => (a.type === 'maison' ? -1 : 0) - (b.type === 'maison' ? -1 : 0) || a.name.localeCompare(b.name));
+  const geoHelp = geoErr === 'refus' ? `<div class="win flat col"><div class="qt">Autoriser ta position (Safari)</div><div class="muted small">1. Dans Safari, touche « aA » à gauche de l'adresse › Réglages du site web › Position › Autoriser.<br>2. Réglages de l'iPhone › Safari › Position (tout en bas, « Réglages des sites web ») › Demander ou Autoriser.<br>3. Réglages › Confidentialité et sécurité › Service de localisation : activé, et « Sites web Safari » sur « Lorsque l'app est active ».<br>Puis recharge la page et touche « ◎ Moi ».</div></div>` : '';
   const geoLine = S.geoOn ? `<div class="row small" style="gap:8px;margin-top:6px"><span class="grow muted">Position suivie pendant que la carte est ouverte.</span><button class="btn sm ghost" data-act="geoOff">Couper</button></div>` : '';
   const lieux = `<div class="sec">Tes établissements · ${pins.length}</div><div class="win flat">${pins.length ? pins.map(p => { const t = PT[p.type] || PT.autre;
       return `<div class="row shop-row">${pix(t.g, 3)}<div class="grow col"><span class="name">${esc(p.name)}</span><span class="muted small">${esc(t.name)}</span></div>
         ${p.type === 'maison' ? '<a class="btn sm pri cab-link" href="#cabane">Entrer</a>' : ''}<button class="btn sm" data-act="pinGo" data-id="${p.id}">Voir</button></div>`; }).join('')
-    : `<div class="muted small">Ta carte est vide : seulement les rues. Touche « + Lieu » sur la carte, puis l'endroit voulu (ou « ◎ Ici » avec ta position). Commence par épingler ta cabane là où tu habites : elle mène à l'intérieur de ta cabane, au marché et aux missions.</div>`}${geoLine}</div>`;
-  return `<div class="row"><div class="grow"><div class="ttl big">La carte</div><div class="muted small">${pinMode ? 'Touche la carte à l\'endroit voulu' : 'Tes rues, tes lieux.'}</div></div>
+    : `<div class="muted small">Ta carte est vide : seulement les rues. Touche « + Lieu » sur la carte, bouge la carte sous l'épingle, puis « ✓ Valider ici ». Commence par épingler ta cabane là où tu habites : elle mène à l'intérieur de ta cabane, au marché et aux missions.</div>`}${geoLine}</div>`;
+  return `<div class="row"><div class="grow"><div class="ttl big">La carte</div><div class="muted small">${pinMode ? 'Bouge la carte sous l\'épingle, puis valide' : 'Tes rues, tes lieux.'}</div></div>
       <div class="col" style="align-items:flex-end;gap:2px"><span class="ttl">${orTxt(S.gold)}</span><span class="muted small">${nBag} breloque${nBag > 1 ? 's' : ''} dans le sac</span></div></div>
     <div class="map-box real"><div id="mapslot"></div>
-      ${pinMode ? '<div class="map-hint">Touche la carte à l\'endroit du lieu</div>' : !(S.pins || []).length ? `<div class="map-hint big">${mePos ? 'Touche « + Lieu » puis l\'endroit où tu habites' : '1. Touche « ◎ Moi » pour te trouver<br>2. Puis « + Lieu » pour ajouter un lieu'}</div>` : ''}
-      <div class="map-fab">${pinMode ? `<button class="fab" data-act="pinAdd">✕ Annuler</button>${mePos ? '<button class="fab pri" data-act="pinHere">◎ Ici</button>' : ''}`
+      ${geoErr === 'refus' && !mePos ? '<div class="map-hint err">Safari bloque ta position : marche à suivre sous la carte</div>' : pinMode ? `<div class="map-hint">Fais glisser et zoome la carte : l'épingle reste au centre</div><div class="map-cross"><div class="pin ${pinMode.type === 'maison' ? 'home' : ''}"><div class="pin-ico">${pix((PT[pinMode.type] || PT.autre).g, 2.4)}</div></div><i></i></div>` : !(S.pins || []).length ? `<div class="map-hint big">${mePos ? 'Touche « + Lieu » pour épingler ta cabane' : '1. Touche « ◎ Moi » pour te trouver<br>2. Puis « + Lieu » pour ajouter un lieu'}</div>` : ''}
+      <div class="map-fab">${pinMode ? `<button class="fab" data-act="pinCancel">✕ Annuler</button>${mePos ? '<button class="fab" data-act="pinMe">◎</button>' : ''}<button class="fab pri" data-act="pinOk">✓ Valider ici</button>`
         : `<button class="fab ${mePos ? '' : 'pri'}" data-act="geo">◎ Moi</button><button class="fab pri" data-act="pinAdd">+ Lieu</button>`}</div></div>
 <!--/tete-->
     <div class="row" style="gap:8px"><a class="btn grow cab-link" href="#cabane" style="text-align:center;text-decoration:none">Ta cabane</a><a class="btn grow" href="#marche" style="text-align:center;text-decoration:none">Le marché</a></div>
-    <div class="sec" id="mis-sec">Mission du jour</div>${mis}${lieux}${hist}${coll}`;
+    ${geoHelp}<div class="sec" id="mis-sec">Mission du jour</div>${mis}${lieux}${hist}${coll}`;
 }
 let misBoost = true;
 const misBg = k => `<canvas class="mis-bg" width="300" height="120" data-k="${k}"></canvas>`;
@@ -1397,7 +1398,7 @@ const MAP_STYLE = {version:8, sources:{omt:{type:'vector', url:OFM, attribution:
     paint:{'line-color':['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], '#e8c47a', ['secondary', 'tertiary'], '#f3e3b8', '#f8eed4'],
       'line-width':ROADW([1.6, 1, .2, .3], [10.5, 8, 2.6, 5], [26, 20, 7.5, 14.5])}},
 ]};
-let LMAP = null, mapDiv = null, pinMarkers = [], meMarker = null, geoWatch = null, mePos = null, pinMode = false;
+let LMAP = null, mapDiv = null, pinMarkers = [], meMarker = null, geoWatch = null, mePos = null, pinMode = null;   // pinMode : {type, id?} pendant qu'on place ou déplace une épingle
 const pinEl = p => { const d = document.createElement('div'); d.className = 'pin-box';
   d.innerHTML = `<div class="pin ${p.type === 'maison' ? 'home' : ''}"><div class="pin-ico">${pix((PT[p.type] || PT.autre).g, 2.4)}</div><span class="pin-name">${esc(p.name)}</span></div>`; return d; };
 const closePops = () => pinMarkers.forEach(m => m.getPopup() && m.getPopup().isOpen() && m.togglePopup());
@@ -1410,19 +1411,20 @@ function ensureMap(){
   LMAP.on('load', () => mapDiv.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));   // crédits repliés derrière le petit « i »
   LMAP.addControl(new maplibregl.NavigationControl({showCompass: false}), 'top-right');
   LMAP.on('moveend', () => { const c = LMAP.getCenter(); S.mapView = {lat: +c.lat.toFixed(5), lng: +c.lng.toFixed(5), z: +LMAP.getZoom().toFixed(2)}; save(); });
-  LMAP.on('click', e => { if (!pinMode) return; pinMode = false; mapDiv.classList.remove('placing'); document.querySelector('.map-hint')?.remove(); pinForm(null, e.lngLat); });
   if (!S.mapView && (S.pins || []).length){ const b = new maplibregl.LngLatBounds(); S.pins.forEach(p => b.extend([p.lng, p.lat])); LMAP.fitBounds(b, {padding: 60, maxZoom: 16, duration: 0}); }
   return LMAP;
 }
 function drawPins(){
   if (!LMAP) return; pinMarkers.forEach(m => m.remove()); pinMarkers = [];
   (S.pins || []).forEach(p => {
+    if (pinMode && pinMode.id === p.id) return;   // celle qu'on déplace est dessinée au centre
     const t = PT[p.type] || PT.autre;
     const pop = new maplibregl.Popup({offset: 56, anchor: 'bottom', className: 'pop-wrap', maxWidth: '280px'}).setHTML(`<div class="pop"><div class="row" style="gap:8px">${pix(t.g, 3)}<div class="col"><b>${esc(p.name)}</b><span class="small">${esc(t.name)}</span></div></div>
       <div class="row wrap" style="gap:6px;margin-top:8px">${p.type === 'maison' ? '<a class="btn sm pri cab-link" href="#cabane">Entrer dans la cabane</a><a class="btn sm" href="#marche">Le marché</a><button class="btn sm" data-act="goMis">Missions</button>' : ''}
-      <button class="btn sm" data-act="pinEdit" data-id="${p.id}">Modifier</button><button class="btn sm danger" data-act="pinDel" data-id="${p.id}">Supprimer</button></div></div>`);
+      <button class="btn sm" data-act="pinEdit" data-id="${p.id}">Modifier</button><button class="btn sm" data-act="pinMove" data-id="${p.id}">Déplacer</button><button class="btn sm danger" data-act="pinDel" data-id="${p.id}">Supprimer</button></div></div>`);
     pop.on('open', () => LMAP.easeTo({center: [p.lng, p.lat], offset: [0, Math.round(mapDiv.clientHeight * .32)], duration: 250}));   // la bulle tient au-dessus de l'épingle
-    pinMarkers.push(new maplibregl.Marker({element: pinEl(p), anchor: 'bottom'}).setLngLat([p.lng, p.lat]).setPopup(pop).addTo(LMAP));
+    pinMarkers.push(new maplibregl.Marker({element: pinEl(p), anchor: 'top', offset: [0, -36]})   // la pointe de l'épingle est sur le lieu exact
+      .setLngLat([p.lng, p.lat]).setPopup(pop).addTo(LMAP));
   });
 }
 function drawMe(){
@@ -1432,14 +1434,23 @@ function drawMe(){
     meMarker = new maplibregl.Marker({element: d, anchor: 'bottom'}).setLngLat([mePos[1], mePos[0]]).addTo(LMAP); }
   else meMarker.setLngLat([mePos[1], mePos[0]]);
 }
+let geoErr = "";   // "refus" si l'iPhone refuse la position (affiche la marche à suivre)
 function geoStart(center){
   if (!navigator.geolocation || geoWatch != null) return;
+  if (!window.isSecureContext) return;
   let first = center;
-  geoWatch = navigator.geolocation.watchPosition(pos => {
-    const was = !!mePos; mePos = [pos.coords.latitude, pos.coords.longitude]; drawMe(); if (!was && route() === 'map') render();
+  const ok = pos => {
+    const was = !!mePos; mePos = [pos.coords.latitude, pos.coords.longitude]; geoErr = ''; drawMe();
     if (first && LMAP){ LMAP.jumpTo({center: [mePos[1], mePos[0]], zoom: Math.max(LMAP.getZoom(), 16)}); first = false; }
-  }, err => { geoStop(); if (err.code === 1){ S.geoOn = false; save(); toast('Position refusée : tu peux l\'autoriser dans les réglages du téléphone', '', 3500); } else toast('Position introuvable pour l\'instant'); },
-  {enableHighAccuracy: true, maximumAge: 15000, timeout: 20000});
+    if (!was && route() === 'map') render();
+  };
+  const ko = err => {
+    if (err.code === 1){ geoErr = 'refus'; geoStop(); S.geoOn = false; save(); toast('Position refusée par l\'iPhone', '', 3500); if (route() === 'map') render(); }
+    else toast('Position pas encore trouvée, je réessaie…', '', 3000);   // délai dépassé ou position indisponible : on continue d'écouter
+  };
+  // 1er essai rapide (réseau/Wi-Fi, position récente acceptée), puis suivi continu plus précis
+  navigator.geolocation.getCurrentPosition(ok, ko, {enableHighAccuracy: false, timeout: 30000, maximumAge: 120000});
+  geoWatch = navigator.geolocation.watchPosition(ok, e => { if (e.code === 1) ko(e); else if (!mePos) ko(e); }, {enableHighAccuracy: true, maximumAge: 30000, timeout: 60000});
 }
 function geoStop(){ if (geoWatch != null){ navigator.geolocation.clearWatch(geoWatch); geoWatch = null; } }
 // Attache la carte (créée une seule fois) à sa place dans l'onglet Map ; ailleurs, elle est rangée et la position n'est plus suivie
@@ -1447,7 +1458,7 @@ function mountMap(r){
   if (r !== 'map'){ geoStop(); mePos = null; if (meMarker){ meMarker.remove(); meMarker = null; } return; }
   const slot = document.getElementById('mapslot'); if (!slot || !ensureMap()) return;
   slot.appendChild(mapDiv);
-  mapDiv.classList.toggle('nuit', skyMood() === 'nuit'); mapDiv.classList.toggle('placing', pinMode);
+  mapDiv.classList.toggle('nuit', skyMood() === 'nuit'); mapDiv.classList.toggle('placing', !!pinMode);
   LMAP.resize(); setTimeout(() => LMAP.resize(), 50);
   drawPins(); drawMe();
   if (S.geoOn) geoStart(false);
@@ -1482,9 +1493,17 @@ const PIN_ACTS = {
   goMis(){ closePops(); setTimeout(() => document.getElementById('mis-sec')?.scrollIntoView({behavior:'smooth'}), 60); },
   geo(){ if (!navigator.geolocation) return toast('Position non disponible sur cet appareil');
     S.geoOn = true; if (geoWatch != null && mePos){ LMAP.easeTo({center: [mePos[1], mePos[0]], zoom: Math.max(LMAP.getZoom(), 16)}); return; } geoStart(true); toast('Recherche de ta position…'); },
-  geoOff(){ S.geoOn = false; geoStop(); mePos = null; drawMe(); toast('Position coupée'); },
-  pinAdd(){ pinMode = !pinMode; },
-  pinHere(){ if (!mePos) return toast('Active d\'abord « Ma position »'); pinMode = false; setTimeout(() => pinForm(null, {lat: mePos[0], lng: mePos[1]}), 0); },
+  geoOff(){ S.geoOn = false; geoStop(); mePos = null; geoErr = ''; drawMe(); toast('Position coupée'); },
+  // Placer / déplacer : l'épingle reste fixe au centre, on bouge et zoome la carte dessous, puis « Valider ici »
+  pinAdd(){ closePops(); pinMode = {type: (S.pins || []).some(x => x.type === 'maison') ? 'autre' : 'maison'};
+    if (LMAP) LMAP.jumpTo(mePos ? {center: [mePos[1], mePos[0]], zoom: Math.max(LMAP.getZoom(), 17)} : {zoom: Math.max(LMAP.getZoom(), 15)}); },
+  pinMove(el){ const p = (S.pins || []).find(x => x.id === el.dataset.id); if (!p) return; closePops(); pinMode = {type: p.type, id: p.id};
+    if (LMAP) LMAP.jumpTo({center: [p.lng, p.lat], zoom: Math.max(LMAP.getZoom(), 17)}); },
+  pinMe(){ if (mePos && LMAP) LMAP.easeTo({center: [mePos[1], mePos[0]]}); },
+  pinCancel(){ pinMode = null; },
+  pinOk(){ if (!pinMode || !LMAP) return; const c = LMAP.getCenter(), m = pinMode; pinMode = null;
+    if (m.id){ const p = S.pins.find(x => x.id === m.id); if (p){ p.lat = +c.lat.toFixed(6); p.lng = +c.lng.toFixed(6); toast(`${p.name} déplacé`); } }
+    else setTimeout(() => pinForm(null, {lat: c.lat, lng: c.lng}), 0); },
   pinEdit(el){ closePops(); const id = el.dataset.id; setTimeout(() => pinForm(id), 0); },
   pinDel(el){ const p = (S.pins || []).find(x => x.id === el.dataset.id); if (!p) return;
     if (!sure(el, `Retirer « ${p.name} » de ta carte ?`, 'Oui, retirer')) return; closePops(); S.pins = S.pins.filter(x => x !== p); },
