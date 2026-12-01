@@ -1133,7 +1133,7 @@ function viewReglages(){
      Quête du lendemain réussie : +${RULES.queteDemain} XP. Quêtes principales et secondaires : l'XP et l'attribut que tu choisis (1 à 100 XP). Récompenses : un objet de garde-robe par niveau perso, du 1 au 10.<br>
      Aucune pénalité. Après ${RULES.absenceRetour} jours sans rien, l'XP du jour de reprise compte double.</div></div>
    <button class="btn danger" data-act="reset">Tout effacer</button>
-   <div class="muted small center">Life RPG · prototype v2.5</div>`;
+   <div class="muted small center">Life RPG · prototype v2.5.1</div>`;
 }
 
 /* ================= v2.2 : la Map, les missions, les breloques, l'or et le marché ================= */
@@ -1279,14 +1279,14 @@ function viewMap(snap){
   const lieux = `<div class="sec">Tes établissements · ${pins.length}</div><div class="win flat">${pins.length ? pins.map(p => { const t = PT[p.type] || PT.autre;
       return `<div class="row shop-row">${pix(t.g, 3)}<div class="grow col"><span class="name">${esc(p.name)}</span><span class="muted small">${esc(t.name)}</span></div>
         ${p.type === 'maison' ? '<a class="btn sm pri cab-link" href="#cabane">Entrer</a>' : ''}<button class="btn sm" data-act="pinGo" data-id="${p.id}">Voir</button></div>`; }).join('')
-    : `<div class="muted small">Ta carte est vide : seulement les rues. Touche « + Ajouter un lieu », puis l'endroit sur la carte (ou « Ici » avec ta position). Commence par ta maison : elle mène à ta cabane.</div>`}</div>`;
+    : `<div class="muted small">Ta carte est vide : seulement les rues. Touche « + Ajouter un lieu », puis l'endroit sur la carte (ou « Ici » avec ta position). Commence par épingler ta cabane là où tu habites : elle mène à l'intérieur de ta cabane, au marché et aux missions.</div>`}</div>`;
   return `<div class="row"><div class="grow"><div class="ttl big">La carte</div><div class="muted small">${pinMode ? 'Touche la carte à l\'endroit voulu' : 'Tes rues, tes lieux.'}</div></div>
       <div class="col" style="align-items:flex-end;gap:2px"><span class="ttl">${orTxt(S.gold)}</span><span class="muted small">${nBag} breloque${nBag > 1 ? 's' : ''} dans le sac</span></div></div>
     <div class="map-box real"><div id="mapslot"></div>${pinMode ? '<div class="map-hint">Touche la carte pour poser ton établissement</div>' : ''}</div>
     <div class="row wrap map-tools">${geoWatch != null || S.geoOn ? `<button class="btn sm" data-act="geo">◎ Me centrer</button><button class="btn sm ghost" data-act="geoOff">Couper la position</button>` : '<button class="btn sm" data-act="geo">◎ Ma position</button>'}
       <button class="btn sm ${pinMode ? '' : 'pri'}" data-act="pinAdd">${pinMode ? 'Annuler' : '+ Ajouter un lieu'}</button>${pinMode && mePos ? '<button class="btn sm pri" data-act="pinHere">Ici</button>' : ''}</div><!--/tete-->
     <div class="row" style="gap:8px"><a class="btn grow cab-link" href="#cabane" style="text-align:center;text-decoration:none">Ta cabane</a><a class="btn grow" href="#marche" style="text-align:center;text-decoration:none">Le marché</a></div>
-    <div class="sec">Mission du jour</div>${mis}${lieux}${hist}${coll}`;
+    <div class="sec" id="mis-sec">Mission du jour</div>${mis}${lieux}${hist}${coll}`;
 }
 let misBoost = true;
 const misBg = k => `<canvas class="mis-bg" width="300" height="120" data-k="${k}"></canvas>`;
@@ -1349,7 +1349,9 @@ const SHOP_ACTS = {
 // Fond : CARTO « voyager sans libellés » (rues, pas de commerces ni de noms), teinté parchemin par le CSS.
 // Ta position n'est demandée que si tu touches « Ma position », suivie seulement quand l'onglet Map est ouvert, et jamais envoyée ailleurs.
 const PIN_TYPES = [
-  {k:'maison', name:'Ta maison', g:['....XX....','...XrrX...','..XrrrrX..','.XrrrrrrX.','XXXXXXXXXX','.XbbbbbbX.','.XbcbXbbX.','.XbcbXbbX.','.XbbbXbbX.','.XXXXXXXX.']},
+  {k:'maison', name:'Ta cabane (chez toi)', g:['....XX....','...XrrX...','..XrrrrX..','.XrrrrrrX.','XXXXXXXXXX','.XbbbbbbX.','.XbcbXbbX.','.XbcbXbbX.','.XbbbXbbX.','.XXXXXXXX.']},
+  {k:'logis', name:'Maison (ami, famille)', g:['....XX....','...XCCX...','..XCCCCX..','.XCCCCCCX.','XXXXXXXXXX','.XwwwwwwX.','.XwcwXwwX.','.XwcwXwwX.','.XwwwXwwX.','.XXXXXXXX.']},
+  {k:'appart', name:'Appartement', g:['.XXXXXXXX.','.XkkkkkkX.','.XcckcckX.','.XkkkkkkX.','.XcckcckX.','.XkkkkkkX.','.XcckcckX.','.XkkkkkkX.','.XkkXXkkX.','.XXXXXXXX.']},
   {k:'hopital', name:'Hospice (hôpital)', g:['XXXXXXXXXX','XwwwrrwwwX','XwwwrrwwwX','XrrrrrrrrX','XrrrrrrrrX','XwwwrrwwwX','XwwwrrwwwX','.XwwrrwwX.','..XwwwwX..','...XXXX...']},
   {k:'pharmacie', name:'Apothicaire (pharmacie)', g:['...XXXX...','....XX....','....XX....','...XccX...','..XcccwX..','.XnnnnnnX.','.XnNnnnnX.','.XnnnnNnX.','..XnnnnX..','...XXXX...']},
   {k:'restaurant', name:'Rôtisserie (restaurant)', g:['..........','...XXXX...','..XoOOoX..','.XoOooOoX.','.XooooooX.','XXXXXXXXXX','XwwwwwwwwX','.XwwwwwwX.','..XXXXXX..','..........']},
@@ -1397,7 +1399,7 @@ function drawPins(){
   (S.pins || []).forEach(p => {
     const t = PT[p.type] || PT.autre;
     L.marker([p.lat, p.lng], {icon: pinIcon(p), keyboard:false}).addTo(pinLayer).bindPopup(`<div class="pop"><div class="row" style="gap:8px">${pix(t.g, 3)}<div class="col"><b>${esc(p.name)}</b><span class="small">${esc(t.name)}</span></div></div>
-      <div class="row wrap" style="gap:6px;margin-top:8px">${p.type === 'maison' ? '<a class="btn sm pri cab-link" href="#cabane">Entrer dans la cabane</a>' : ''}
+      <div class="row wrap" style="gap:6px;margin-top:8px">${p.type === 'maison' ? '<a class="btn sm pri cab-link" href="#cabane">Entrer dans la cabane</a><a class="btn sm" href="#marche">Le marché</a><button class="btn sm" data-act="goMis">Missions</button>' : ''}
       <button class="btn sm" data-act="pinEdit" data-id="${p.id}">Modifier</button><button class="btn sm danger" data-act="pinDel" data-id="${p.id}">Supprimer</button></div></div>`, {closeButton:true, className:'pop-wrap'});
   });
 }
@@ -1430,10 +1432,11 @@ function mountMap(r){
 }
 // Fenêtre d'ajout / modification d'un établissement : type (icônes) + nom libre
 function pinForm(id, latlng){
-  const p = id ? S.pins.find(x => x.id === id) : null; let type = p ? p.type : (S.pins || []).some(x => x.type === 'maison') ? 'autre' : 'maison';
+  const p = id ? S.pins.find(x => x.id === id) : null; let type = p ? p.type : (S.pins || []).some(x => x.type === 'maison') ? 'logis' : 'maison';
   document.querySelector('.modal')?.remove();
   const m = document.createElement('div'); m.className = 'modal';
-  const grid = () => PIN_TYPES.map(t => `<button class="ptype ${t.k === type ? 'on' : ''}" data-k="${t.k}" title="${esc(t.name)}">${pix(t.g, 2.4)}<span>${esc(t.name.split(' (')[0])}</span></button>`).join('');
+  const hasCab = (S.pins || []).some(x => x.type === 'maison' && x !== p);   // une seule cabane : la tienne
+  const grid = () => PIN_TYPES.filter(t => !(t.k === 'maison' && hasCab)).map(t => `<button class="ptype ${t.k === type ? 'on' : ''}" data-k="${t.k}" title="${esc(t.name)}">${pix(t.g, 2.4)}<span>${esc(t.name.split(' (')[0])}</span></button>`).join('');
   m.innerHTML = `<div class="win dlg pin-dlg"><div class="ttl" style="color:var(--accent)">${p ? 'MODIFIER' : 'NOUVEL ÉTABLISSEMENT'}</div>
     <div class="small muted">Type</div><div class="ptypes">${grid()}</div>
     <div class="small muted" id="ptname">${esc(PT[type].name)}</div>
@@ -1454,6 +1457,7 @@ function pinForm(id, latlng){
   document.body.appendChild(m); setTimeout(() => { const i = m.querySelector('.pin-in'); if (!p) i.focus(); }, 50);
 }
 const PIN_ACTS = {
+  goMis(){ LMAP && LMAP.closePopup(); setTimeout(() => document.getElementById('mis-sec')?.scrollIntoView({behavior:'smooth'}), 60); },
   geo(){ if (!navigator.geolocation) return toast('Position non disponible sur cet appareil');
     S.geoOn = true; if (geoWatch != null && mePos){ LMAP.setView(mePos, Math.max(LMAP.getZoom(), 16)); return; } geoStart(true); toast('Recherche de ta position…'); },
   geoOff(){ S.geoOn = false; geoStop(); mePos = null; drawMe(); toast('Position coupée'); },

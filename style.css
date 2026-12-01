@@ -323,3 +323,4 @@ details.jpage .jtext{white-space:pre-wrap;margin-top:6px;line-height:1.4}
 .ptype{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;background:var(--track);border:2px solid var(--line);color:inherit;font-family:var(--fm);font-size:13px;line-height:1.05;cursor:pointer}
 .ptype.on{border-color:var(--accent);background:#3a2a1a}
 .pin-in{width:100%}
+#carte .pop-wrap a.btn{color:#fff7e6}#carte .pop-wrap a.btn.pri{color:#1a1222}
