@@ -1134,7 +1134,7 @@ function viewReglages(){
      Aucune pénalité. Après ${RULES.absenceRetour} jours sans rien, l'XP du jour de reprise compte double.</div></div>
    <div class="win flat col"><div class="qt">Crédits de la carte</div><div class="muted small">Données © les contributeurs d'OpenStreetMap (licence ODbL), tuiles OpenFreeMap, affichage MapLibre. Sons : Kenney (CC0).</div></div>
    <button class="btn danger" data-act="reset">Tout effacer</button>
-   <div class="muted small center">Life RPG · prototype v2.8.1</div>`;
+   <div class="muted small center">Life RPG · prototype v2.8.2</div>`;
 }
 
 /* ================= v2.2 : la Map, les missions, les breloques, l'or et le marché ================= */
@@ -1425,7 +1425,7 @@ function drawFog(){
   const W = LMAP.getContainer().clientWidth, H = LMAP.getContainer().clientHeight, Q = 3;   // 1 pixel de brouillard = 3 points : bord pixelisé
   const w = Math.ceil(W / Q), h = Math.ceil(H / Q); if (fogCv.width !== w || fogCv.height !== h){ fogCv.width = w; fogCv.height = h; }
   const x = fogCv.getContext('2d'); x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, w, h);
-  x.fillStyle = 'rgba(46,36,56,.86)'; x.fillRect(0, 0, w, h);
+  x.fillStyle = 'rgba(46,36,56,.93)'; x.fillRect(0, 0, w, h);
   const b = LMAP.getBounds(), z = LMAP.getZoom(), lat0 = LMAP.getCenter().lat;
   const mpp = 40075016.686 * Math.cos(lat0 * Math.PI / 180) / (512 * Math.pow(2, z));   // mètres par point d'écran
   const r = FOG_R / mpp / Q, padLat = FOG_R / 111000, padLng = padLat / Math.max(.2, Math.cos(lat0 * Math.PI / 180));
