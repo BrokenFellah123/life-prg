@@ -1133,7 +1133,7 @@ function viewReglages(){
      Quête du lendemain réussie : +${RULES.queteDemain} XP. Quêtes principales et secondaires : l'XP et l'attribut que tu choisis (1 à 100 XP). Récompenses : un objet de garde-robe par niveau perso, du 1 au 10.<br>
      Aucune pénalité. Après ${RULES.absenceRetour} jours sans rien, l'XP du jour de reprise compte double.</div></div>
    <button class="btn danger" data-act="reset">Tout effacer</button>
-   <div class="muted small center">Life RPG · prototype v2.5.1</div>`;
+   <div class="muted small center">Life RPG · prototype v2.5.2</div>`;
 }
 
 /* ================= v2.2 : la Map, les missions, les breloques, l'or et le marché ================= */
@@ -1375,58 +1375,74 @@ const PIN_TYPES = [
   {k:'autre', name:'Autre lieu', g:['.X........','.XrrrrX...','.XrrrrrX..','.XrrrrX...','.X........','.X........','.X........','.X........','XXX.......','..........']},
 ];
 const PT = Object.fromEntries(PIN_TYPES.map(t => [t.k, t]));
-const TILE = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png';
-let LMAP = null, mapDiv = null, pinLayer = null, meMarker = null, geoWatch = null, mePos = null, pinMode = false, pinEditId = null;
-const pinIcon = p => L.divIcon({className:'', iconSize:[34, 34], iconAnchor:[17, 34], popupAnchor:[0, -32],
-  html:`<div class="pin ${p.type === 'maison' ? 'home' : ''}"><div class="pin-ico">${pix((PT[p.type] || PT.autre).g, 2.4)}</div><span class="pin-name">${esc(p.name)}</span></div>`});
+// Fond : tuiles vectorielles OpenFreeMap (gratuit, sans clé), style maison « parchemin » : rues, eau, parcs. Aucun libellé, aucun commerce, aucun bâtiment.
+const OFM = 'https://tiles.openfreemap.org/planet';
+const RW = (a, b, c, d) => ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], a, ['secondary', 'tertiary'], b, ['service'], c, d];   // largeur selon le type de rue
+const ROADW = (z12, z16, z18) => ['interpolate', ['exponential', 1.6], ['zoom'], 12, RW(...z12), 16, RW(...z16), 18, RW(...z18)];
+const MAP_STYLE = {version:8, sources:{omt:{type:'vector', url:OFM, attribution:'© OpenStreetMap · OpenFreeMap'}}, layers:[
+  {id:'fond', type:'background', paint:{'background-color':'#eadcb6'}},
+  {id:'vert', type:'fill', source:'omt', 'source-layer':'landcover', filter:['in', ['get', 'class'], ['literal', ['wood', 'grass', 'farmland', 'wetland']]], paint:{'fill-color':'#cdd39c', 'fill-opacity':.7}},
+  {id:'parc', type:'fill', source:'omt', 'source-layer':'park', paint:{'fill-color':'#c4cd8e', 'fill-opacity':.8}},
+  {id:'eau', type:'fill', source:'omt', 'source-layer':'water', paint:{'fill-color':'#93b6bd', 'fill-outline-color':'#5f8a94'}},
+  {id:'riviere', type:'line', source:'omt', 'source-layer':'waterway', paint:{'line-color':'#93b6bd', 'line-width':['interpolate', ['linear'], ['zoom'], 10, 1, 16, 4]}},
+  {id:'sentier', type:'line', source:'omt', 'source-layer':'transportation', filter:['in', ['get', 'class'], ['literal', ['path', 'track']]], minzoom:14, paint:{'line-color':'#a07a4a', 'line-width':['interpolate', ['linear'], ['zoom'], 14, .8, 18, 2.4], 'line-dasharray':[2, 1.5]}},
+  {id:'rail', type:'line', source:'omt', 'source-layer':'transportation', filter:['==', ['get', 'class'], 'rail'], paint:{'line-color':'#7a6650', 'line-width':1.4, 'line-dasharray':[3, 2]}},
+  {id:'rue-bord', type:'line', source:'omt', 'source-layer':'transportation', filter:['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service']]], layout:{'line-cap':'round', 'line-join':'round'},
+    paint:{'line-color':'#5a3a1e', 'line-width':ROADW([3, 2.2, .5, 1], [13, 10, 4, 7], [30, 24, 10, 18])}},
+  {id:'rue', type:'line', source:'omt', 'source-layer':'transportation', filter:['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service']]], layout:{'line-cap':'round', 'line-join':'round'},
+    paint:{'line-color':['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], '#e8c47a', ['secondary', 'tertiary'], '#f3e3b8', '#f8eed4'],
+      'line-width':ROADW([1.6, 1, .2, .3], [10.5, 8, 2.6, 5], [26, 20, 7.5, 14.5])}},
+]};
+let LMAP = null, mapDiv = null, pinMarkers = [], meMarker = null, geoWatch = null, mePos = null, pinMode = false;
+const pinEl = p => { const d = document.createElement('div'); d.className = 'pin-box';
+  d.innerHTML = `<div class="pin ${p.type === 'maison' ? 'home' : ''}"><div class="pin-ico">${pix((PT[p.type] || PT.autre).g, 2.4)}</div><span class="pin-name">${esc(p.name)}</span></div>`; return d; };
+const closePops = () => pinMarkers.forEach(m => m.getPopup() && m.getPopup().isOpen() && m.togglePopup());
 function ensureMap(){
-  if (LMAP || typeof L === 'undefined') return LMAP;
-  mapDiv = document.createElement('div'); mapDiv.id = 'carte';
-  document.body.appendChild(mapDiv);
+  if (LMAP || typeof maplibregl === 'undefined') return LMAP;
+  mapDiv = document.createElement('div'); mapDiv.id = 'carte'; document.body.appendChild(mapDiv);
   const v = S.mapView || {};
-  LMAP = L.map(mapDiv, {zoomControl:false, attributionControl:true, worldCopyJump:true}).setView([v.lat ?? 46.6, v.lng ?? 2.4], v.z ?? 5);
-  L.tileLayer(TILE, {subdomains:'abcd', maxZoom:19, detectRetina:false, attribution:'© OpenStreetMap · © CARTO'}).addTo(LMAP);
-  L.control.zoom({position:'topright'}).addTo(LMAP);
-  LMAP.attributionControl.setPrefix(false);
-  pinLayer = L.layerGroup().addTo(LMAP);
-  LMAP.on('moveend', () => { const c = LMAP.getCenter(); S.mapView = {lat: +c.lat.toFixed(5), lng: +c.lng.toFixed(5), z: LMAP.getZoom()}; save(); });
-  LMAP.on('click', e => { if (!pinMode) return; pinMode = false; mapDiv.classList.remove('placing'); pinForm(null, e.latlng); });
-  if (!S.mapView && (S.pins || []).length) LMAP.fitBounds(L.latLngBounds(S.pins.map(p => [p.lat, p.lng])).pad(.3), {maxZoom:16});
+  LMAP = new maplibregl.Map({container: mapDiv, style: MAP_STYLE, center: [v.lng ?? 2.4, v.lat ?? 46.6], zoom: v.z ?? 5, pixelRatio: 1, attributionControl: {compact: true}, dragRotate: false, pitchWithRotate: false, maxZoom: 18.5});
+  LMAP.touchZoomRotate.disableRotation();
+  LMAP.addControl(new maplibregl.NavigationControl({showCompass: false}), 'top-right');
+  LMAP.on('moveend', () => { const c = LMAP.getCenter(); S.mapView = {lat: +c.lat.toFixed(5), lng: +c.lng.toFixed(5), z: +LMAP.getZoom().toFixed(2)}; save(); });
+  LMAP.on('click', e => { if (!pinMode) return; pinMode = false; mapDiv.classList.remove('placing'); document.querySelector('.map-hint')?.remove(); pinForm(null, e.lngLat); });
+  if (!S.mapView && (S.pins || []).length){ const b = new maplibregl.LngLatBounds(); S.pins.forEach(p => b.extend([p.lng, p.lat])); LMAP.fitBounds(b, {padding: 60, maxZoom: 16, duration: 0}); }
   return LMAP;
 }
 function drawPins(){
-  if (!pinLayer) return; pinLayer.clearLayers();
+  if (!LMAP) return; pinMarkers.forEach(m => m.remove()); pinMarkers = [];
   (S.pins || []).forEach(p => {
     const t = PT[p.type] || PT.autre;
-    L.marker([p.lat, p.lng], {icon: pinIcon(p), keyboard:false}).addTo(pinLayer).bindPopup(`<div class="pop"><div class="row" style="gap:8px">${pix(t.g, 3)}<div class="col"><b>${esc(p.name)}</b><span class="small">${esc(t.name)}</span></div></div>
+    const pop = new maplibregl.Popup({offset: 36, className: 'pop-wrap', maxWidth: '280px'}).setHTML(`<div class="pop"><div class="row" style="gap:8px">${pix(t.g, 3)}<div class="col"><b>${esc(p.name)}</b><span class="small">${esc(t.name)}</span></div></div>
       <div class="row wrap" style="gap:6px;margin-top:8px">${p.type === 'maison' ? '<a class="btn sm pri cab-link" href="#cabane">Entrer dans la cabane</a><a class="btn sm" href="#marche">Le marché</a><button class="btn sm" data-act="goMis">Missions</button>' : ''}
-      <button class="btn sm" data-act="pinEdit" data-id="${p.id}">Modifier</button><button class="btn sm danger" data-act="pinDel" data-id="${p.id}">Supprimer</button></div></div>`, {closeButton:true, className:'pop-wrap'});
+      <button class="btn sm" data-act="pinEdit" data-id="${p.id}">Modifier</button><button class="btn sm danger" data-act="pinDel" data-id="${p.id}">Supprimer</button></div></div>`);
+    pinMarkers.push(new maplibregl.Marker({element: pinEl(p), anchor: 'bottom'}).setLngLat([p.lng, p.lat]).setPopup(pop).addTo(LMAP));
   });
 }
 function drawMe(){
   if (!LMAP) return;
   if (!mePos){ if (meMarker){ meMarker.remove(); meMarker = null; } return; }
-  const html = `<div class="me">${avatarSVG(stageOf(snapshot().lv.for.lvl), 26)}</div>`;
-  if (!meMarker) meMarker = L.marker(mePos, {icon: L.divIcon({className:'', html, iconSize:[26, 29], iconAnchor:[13, 29]}), interactive:false, zIndexOffset:1000}).addTo(LMAP);
-  else meMarker.setLatLng(mePos);
+  if (!meMarker){ const d = document.createElement('div'); d.className = 'me'; d.innerHTML = avatarSVG(stageOf(snapshot().lv.for.lvl), 26);
+    meMarker = new maplibregl.Marker({element: d, anchor: 'bottom'}).setLngLat([mePos[1], mePos[0]]).addTo(LMAP); }
+  else meMarker.setLngLat([mePos[1], mePos[0]]);
 }
 function geoStart(center){
   if (!navigator.geolocation || geoWatch != null) return;
   let first = center;
   geoWatch = navigator.geolocation.watchPosition(pos => {
     mePos = [pos.coords.latitude, pos.coords.longitude]; drawMe();
-    if (first && LMAP){ LMAP.setView(mePos, Math.max(LMAP.getZoom(), 16)); first = false; }
+    if (first && LMAP){ LMAP.jumpTo({center: [mePos[1], mePos[0]], zoom: Math.max(LMAP.getZoom(), 16)}); first = false; }
   }, err => { geoStop(); if (err.code === 1){ S.geoOn = false; save(); toast('Position refusée : tu peux l\'autoriser dans les réglages du téléphone', '', 3500); } else toast('Position introuvable pour l\'instant'); },
-  {enableHighAccuracy:true, maximumAge:15000, timeout:20000});
+  {enableHighAccuracy: true, maximumAge: 15000, timeout: 20000});
 }
 function geoStop(){ if (geoWatch != null){ navigator.geolocation.clearWatch(geoWatch); geoWatch = null; } }
 // Attache la carte (créée une seule fois) à sa place dans l'onglet Map ; ailleurs, elle est rangée et la position n'est plus suivie
 function mountMap(r){
-  if (r !== 'map'){ geoStop(); mePos = null; if (meMarker){ meMarker.remove(); meMarker = null; } if (mapDiv) mapDiv.classList.add('parked'); return; }
+  if (r !== 'map'){ geoStop(); mePos = null; if (meMarker){ meMarker.remove(); meMarker = null; } return; }
   const slot = document.getElementById('mapslot'); if (!slot || !ensureMap()) return;
-  mapDiv.classList.remove('parked'); slot.appendChild(mapDiv);
+  slot.appendChild(mapDiv);
   mapDiv.classList.toggle('nuit', skyMood() === 'nuit'); mapDiv.classList.toggle('placing', pinMode);
-  setTimeout(() => LMAP.invalidateSize(), 0);
+  LMAP.resize(); setTimeout(() => LMAP.resize(), 50);
   drawPins(); drawMe();
   if (S.geoOn) geoStart(false);
 }
@@ -1457,16 +1473,16 @@ function pinForm(id, latlng){
   document.body.appendChild(m); setTimeout(() => { const i = m.querySelector('.pin-in'); if (!p) i.focus(); }, 50);
 }
 const PIN_ACTS = {
-  goMis(){ LMAP && LMAP.closePopup(); setTimeout(() => document.getElementById('mis-sec')?.scrollIntoView({behavior:'smooth'}), 60); },
+  goMis(){ closePops(); setTimeout(() => document.getElementById('mis-sec')?.scrollIntoView({behavior:'smooth'}), 60); },
   geo(){ if (!navigator.geolocation) return toast('Position non disponible sur cet appareil');
-    S.geoOn = true; if (geoWatch != null && mePos){ LMAP.setView(mePos, Math.max(LMAP.getZoom(), 16)); return; } geoStart(true); toast('Recherche de ta position…'); },
+    S.geoOn = true; if (geoWatch != null && mePos){ LMAP.easeTo({center: [mePos[1], mePos[0]], zoom: Math.max(LMAP.getZoom(), 16)}); return; } geoStart(true); toast('Recherche de ta position…'); },
   geoOff(){ S.geoOn = false; geoStop(); mePos = null; drawMe(); toast('Position coupée'); },
   pinAdd(){ pinMode = !pinMode; },
   pinHere(){ if (!mePos) return toast('Active d\'abord « Ma position »'); pinMode = false; setTimeout(() => pinForm(null, {lat: mePos[0], lng: mePos[1]}), 0); },
-  pinEdit(el){ LMAP && LMAP.closePopup(); const id = el.dataset.id; setTimeout(() => pinForm(id), 0); },
+  pinEdit(el){ closePops(); const id = el.dataset.id; setTimeout(() => pinForm(id), 0); },
   pinDel(el){ const p = (S.pins || []).find(x => x.id === el.dataset.id); if (!p) return;
-    if (!sure(el, `Retirer « ${p.name} » de ta carte ?`, 'Oui, retirer')) return; LMAP && LMAP.closePopup(); S.pins = S.pins.filter(x => x !== p); },
-  pinGo(el){ const p = (S.pins || []).find(x => x.id === el.dataset.id); if (!p || !LMAP) return; LMAP.setView([p.lat, p.lng], Math.max(LMAP.getZoom(), 16)); },
+    if (!sure(el, `Retirer « ${p.name} » de ta carte ?`, 'Oui, retirer')) return; closePops(); S.pins = S.pins.filter(x => x !== p); },
+  pinGo(el){ const p = (S.pins || []).find(x => x.id === el.dataset.id); if (!p || !LMAP) return; LMAP.easeTo({center: [p.lng, p.lat], zoom: Math.max(LMAP.getZoom(), 16)}); },
 };
 
 /* ================= Rendu et routage ================= */
