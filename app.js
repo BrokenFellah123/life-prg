@@ -1132,8 +1132,9 @@ function viewReglages(){
      Stratégie : ${RULES.puzzles} XP par série de 10 puzzles. Ravitaillement : pas d'XP ; rang = moyenne de tes notes C/B/A/S sur 30 jours (jours sans note ignorés), lettre la plus proche. Il change l'allure du personnage.<br>
      Quête du lendemain réussie : +${RULES.queteDemain} XP. Quêtes principales et secondaires : l'XP et l'attribut que tu choisis (1 à 100 XP). Récompenses : un objet de garde-robe par niveau perso, du 1 au 10.<br>
      Aucune pénalité. Après ${RULES.absenceRetour} jours sans rien, l'XP du jour de reprise compte double.</div></div>
+   <div class="win flat col"><div class="qt">Crédits de la carte</div><div class="muted small">Données © les contributeurs d'OpenStreetMap (licence ODbL), tuiles OpenFreeMap, affichage MapLibre. Sons : Kenney (CC0).</div></div>
    <button class="btn danger" data-act="reset">Tout effacer</button>
-   <div class="muted small center">Life RPG · prototype v2.5.3</div>`;
+   <div class="muted small center">Life RPG · prototype v2.5.4</div>`;
 }
 
 /* ================= v2.2 : la Map, les missions, les breloques, l'or et le marché ================= */
@@ -1276,15 +1277,18 @@ function viewMap(snap){
       ? `<div title="${esc(x.name)}" style="--rc:${RARE[x.r].c}">${pix(x.g, 3)}</div>` : `<div title="Inconnue">${pix(x.g, 3, true)}</div>`).join('')}</div>
     <div class="muted small">Les silhouettes sombres restent à trouver. Il paraît qu'un coffre au trésor dort quelque part…</div></div>`;
   const pins = (S.pins || []).slice().sort((a, b) => (a.type === 'maison' ? -1 : 0) - (b.type === 'maison' ? -1 : 0) || a.name.localeCompare(b.name));
+  const geoLine = S.geoOn ? `<div class="row small" style="gap:8px;margin-top:6px"><span class="grow muted">Position suivie pendant que la carte est ouverte.</span><button class="btn sm ghost" data-act="geoOff">Couper</button></div>` : '';
   const lieux = `<div class="sec">Tes établissements · ${pins.length}</div><div class="win flat">${pins.length ? pins.map(p => { const t = PT[p.type] || PT.autre;
       return `<div class="row shop-row">${pix(t.g, 3)}<div class="grow col"><span class="name">${esc(p.name)}</span><span class="muted small">${esc(t.name)}</span></div>
         ${p.type === 'maison' ? '<a class="btn sm pri cab-link" href="#cabane">Entrer</a>' : ''}<button class="btn sm" data-act="pinGo" data-id="${p.id}">Voir</button></div>`; }).join('')
-    : `<div class="muted small">Ta carte est vide : seulement les rues. Touche « + Ajouter un lieu », puis l'endroit sur la carte (ou « Ici » avec ta position). Commence par épingler ta cabane là où tu habites : elle mène à l'intérieur de ta cabane, au marché et aux missions.</div>`}</div>`;
+    : `<div class="muted small">Ta carte est vide : seulement les rues. Touche « + Lieu » sur la carte, puis l'endroit voulu (ou « ◎ Ici » avec ta position). Commence par épingler ta cabane là où tu habites : elle mène à l'intérieur de ta cabane, au marché et aux missions.</div>`}${geoLine}</div>`;
   return `<div class="row"><div class="grow"><div class="ttl big">La carte</div><div class="muted small">${pinMode ? 'Touche la carte à l\'endroit voulu' : 'Tes rues, tes lieux.'}</div></div>
       <div class="col" style="align-items:flex-end;gap:2px"><span class="ttl">${orTxt(S.gold)}</span><span class="muted small">${nBag} breloque${nBag > 1 ? 's' : ''} dans le sac</span></div></div>
-    <div class="map-box real"><div id="mapslot"></div>${pinMode ? '<div class="map-hint">Touche la carte pour poser ton établissement</div>' : ''}</div>
-    <div class="row wrap map-tools">${geoWatch != null || S.geoOn ? `<button class="btn sm" data-act="geo">◎ Me centrer</button><button class="btn sm ghost" data-act="geoOff">Couper la position</button>` : '<button class="btn sm" data-act="geo">◎ Ma position</button>'}
-      <button class="btn sm ${pinMode ? '' : 'pri'}" data-act="pinAdd">${pinMode ? 'Annuler' : '+ Ajouter un lieu'}</button>${pinMode && mePos ? '<button class="btn sm pri" data-act="pinHere">Ici</button>' : ''}</div><!--/tete-->
+    <div class="map-box real"><div id="mapslot"></div>
+      ${pinMode ? '<div class="map-hint">Touche la carte à l\'endroit du lieu</div>' : !(S.pins || []).length ? `<div class="map-hint big">${mePos ? 'Touche « + Lieu » puis l\'endroit où tu habites' : '1. Touche « ◎ Moi » pour te trouver<br>2. Puis « + Lieu » pour ajouter un lieu'}</div>` : ''}
+      <div class="map-fab">${pinMode ? `<button class="fab" data-act="pinAdd">✕ Annuler</button>${mePos ? '<button class="fab pri" data-act="pinHere">◎ Ici</button>' : ''}`
+        : `<button class="fab ${mePos ? '' : 'pri'}" data-act="geo">◎ Moi</button><button class="fab pri" data-act="pinAdd">+ Lieu</button>`}</div></div>
+<!--/tete-->
     <div class="row" style="gap:8px"><a class="btn grow cab-link" href="#cabane" style="text-align:center;text-decoration:none">Ta cabane</a><a class="btn grow" href="#marche" style="text-align:center;text-decoration:none">Le marché</a></div>
     <div class="sec" id="mis-sec">Mission du jour</div>${mis}${lieux}${hist}${coll}`;
 }
@@ -1403,6 +1407,7 @@ function ensureMap(){
   const v = S.mapView || {};
   LMAP = new maplibregl.Map({container: mapDiv, style: MAP_STYLE, center: [v.lng ?? 2.4, v.lat ?? 46.6], zoom: v.z ?? 5, pixelRatio: 1, attributionControl: {compact: true}, dragRotate: false, pitchWithRotate: false, maxZoom: 18.5});
   LMAP.touchZoomRotate.disableRotation();
+  LMAP.on('load', () => mapDiv.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));   // crédits repliés derrière le petit « i »
   LMAP.addControl(new maplibregl.NavigationControl({showCompass: false}), 'top-right');
   LMAP.on('moveend', () => { const c = LMAP.getCenter(); S.mapView = {lat: +c.lat.toFixed(5), lng: +c.lng.toFixed(5), z: +LMAP.getZoom().toFixed(2)}; save(); });
   LMAP.on('click', e => { if (!pinMode) return; pinMode = false; mapDiv.classList.remove('placing'); document.querySelector('.map-hint')?.remove(); pinForm(null, e.lngLat); });
@@ -1431,7 +1436,7 @@ function geoStart(center){
   if (!navigator.geolocation || geoWatch != null) return;
   let first = center;
   geoWatch = navigator.geolocation.watchPosition(pos => {
-    mePos = [pos.coords.latitude, pos.coords.longitude]; drawMe();
+    const was = !!mePos; mePos = [pos.coords.latitude, pos.coords.longitude]; drawMe(); if (!was && route() === 'map') render();
     if (first && LMAP){ LMAP.jumpTo({center: [mePos[1], mePos[0]], zoom: Math.max(LMAP.getZoom(), 16)}); first = false; }
   }, err => { geoStop(); if (err.code === 1){ S.geoOn = false; save(); toast('Position refusée : tu peux l\'autoriser dans les réglages du téléphone', '', 3500); } else toast('Position introuvable pour l\'instant'); },
   {enableHighAccuracy: true, maximumAge: 15000, timeout: 20000});

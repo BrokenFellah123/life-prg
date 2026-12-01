@@ -326,3 +326,15 @@ details.jpage .jtext{white-space:pre-wrap;margin-top:6px;line-height:1.4}
 .ptype.on{border-color:var(--accent);background:#3a2a1a}
 .pin-in{width:100%}
 #carte .pop-wrap a.btn{color:#fff7e6;text-decoration:none}#carte .pop-wrap a.btn.pri{color:#1a1222}
+/* v2.5.4 : boutons posés sur la carte, crédits discrets */
+.map-box.real{height:min(40vh,340px);height:min(40dvh,340px)}
+.map-fab{position:absolute;left:8px;bottom:8px;z-index:3;display:flex;gap:8px}
+.fab{font-family:var(--fd);font-size:10px;line-height:1;padding:12px 12px;min-height:44px;background:#2a1c14;color:#ffcf7a;border:2px solid #1a1222;box-shadow:0 0 0 2px #d9a35a,0 3px 0 2px rgba(0,0,0,.4);cursor:pointer}
+.fab.pri{background:#ffcf7a;color:#1a1222}
+.map-hint{z-index:3}
+.map-hint.big{font-size:9px;line-height:1.7;white-space:normal;text-align:center;width:max-content;max-width:86%}
+#carte .maplibregl-ctrl-attrib.maplibregl-compact{min-height:18px;opacity:.5;background:rgba(243,236,216,.6);margin:0 6px 6px 0}
+#carte .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button{width:18px;height:18px;background-size:14px}
+#carte .maplibregl-ctrl-attrib.maplibregl-compact-show{opacity:1}
+body[data-route=map] #sky::before,body[data-route=marche] #sky::before{opacity:0}
+.map-box.real .map-hint{left:8px;right:52px;top:8px;transform:none;width:auto;max-width:none;white-space:normal;text-align:center;line-height:1.6}
