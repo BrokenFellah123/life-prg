@@ -1136,7 +1136,7 @@ function viewReglages(){
      Aucune pénalité. Après ${RULES.absenceRetour} jours sans rien, l'XP du jour de reprise compte double.</div></div>
    <div class="win flat col"><div class="qt">Crédits de la carte</div><div class="muted small">Données © les contributeurs d'OpenStreetMap (licence ODbL), tuiles OpenFreeMap, affichage MapLibre. Sons : Kenney (CC0).</div></div>
    <button class="btn danger" data-act="reset">Tout effacer</button>
-   <div class="muted small center">Life RPG · prototype v2.11</div>`;
+   <div class="muted small center">Life RPG · prototype v2.11.1</div>`;
 }
 
 /* ================= v2.2 : la Map, les missions, les breloques, l'or et le marché ================= */
@@ -1291,7 +1291,7 @@ function viewMap(snap){
       <div class="col" style="align-items:flex-end;gap:2px"><span class="ttl">${orTxt(S.gold)}</span><span class="muted small">${nBag} breloque${nBag > 1 ? 's' : ''} dans le sac</span></div></div>
     <div class="vue-tabs">${[['etab', 'Établissements'], ['villes', 'Villes'], ['decouv', 'Découvertes']].map(([k, l]) => `<button class="${vue === k ? 'on' : ''}" data-act="vue" data-v="${k}">${l}</button>`).join('')}</div>
     <div class="map-box real"><div id="mapslot"></div>
-      ${geoErr === 'refus' && !mePos ? '<div class="map-hint err">Safari bloque ta position : marche à suivre sous la carte</div>' : pinMode ? `<div class="map-hint">Fais glisser et zoome la carte : l'épingle reste au centre</div><div class="map-cross"><div class="pin ${pinMode.type === 'maison' ? 'home' : ''}"><div class="pin-ico">${pix((PT[pinMode.type] || PT.autre).g, 2.4)}</div></div><i></i></div>` : vue === 'decouv' && !mePos ? '<div class="map-hint big">Touche « ◎ Moi » : des lieux mystères « ? » apparaîtront autour de toi</div>' : vue !== 'decouv' && !(S.pins || []).length ? `<div class="map-hint big">${mePos ? 'Touche « + Lieu » pour épingler ta cabane' : '1. Touche « ◎ Moi » pour te trouver<br>2. Puis « + Lieu » pour ajouter un lieu'}</div>` : ''}
+      ${geoErr === 'refus' && !mePos ? '<div class="map-hint err">Safari bloque ta position : marche à suivre sous la carte</div>' : pinMode ? `<div class="map-hint">Fais glisser et zoome la carte : l'épingle reste au centre</div><div class="map-cross"><div class="pin ${pinMode.type === 'maison' ? 'home' : ''}"><div class="pin-ico">${pix((PT[pinMode.type] || PT.autre).g, 2.4)}</div></div><i></i></div>` : vue === 'decouv' && !(S.decA || []).length && DEC_MSG[mePos ? (decInfo === 'pos' ? '' : decInfo) : 'pos'] ? `<div class="map-hint big">${DEC_MSG[mePos ? decInfo : 'pos']}</div>` : vue !== 'decouv' && !(S.pins || []).length ? `<div class="map-hint big">${mePos ? 'Touche « + Lieu » pour épingler ta cabane' : '1. Touche « ◎ Moi » pour te trouver<br>2. Puis « + Lieu » pour ajouter un lieu'}</div>` : ''}
       <div class="map-fab">${pinMode ? `<button class="fab" data-act="pinCancel">✕ Annuler</button>${mePos ? '<button class="fab" data-act="pinMe">◎</button>' : ''}<button class="fab pri" data-act="pinOk">✓ Valider ici</button>`
         : `<button class="fab ${mePos ? '' : 'pri'}" data-act="geo">◎ Moi</button><button class="fab pri" data-act="pinAdd">+ Lieu</button>`}</div></div>
 <!--/tete-->
@@ -1306,7 +1306,7 @@ function carnet(){
   const keys = Object.keys(G).sort((a, b) => !a - !b || a.localeCompare(b));
   const near = mePos && (S.decA || []).length ? Math.min(...S.decA.map(a => distM(mePos[0], mePos[1], a.lat, a.lng))) : null;
   const act = `<div class="muted small">${(S.decA || []).length ? `${S.decA.length} lieu${S.decA.length > 1 ? 'x' : ''} mystère${S.decA.length > 1 ? 's' : ''} « ? » sur la carte${near != null ? ` · le plus proche à ${near < 1000 ? Math.round(near) + ' m' : (near / 1000).toFixed(1).replace('.', ',') + ' km'}` : ''}. Approche-toi à moins de ${DEC_R} m pour le découvrir.`
-    : mePos ? 'Zoome la carte autour de toi : des lieux mystères vont apparaître.' : 'Touche « ◎ Moi » sur la carte : des lieux mystères apparaîtront autour de toi.'}</div>`;
+    : DEC_MSG[mePos ? (decInfo || 'vue') : 'pos']}</div>`;
   const row = f => { const C = DEC_C[f.c] || DEC_C.curio, st = STATS.find(x => x.k === f.stat);
     return `<div class="row shop-row">${f.photo ? `<img class="dec-th" src="${f.photo}" alt="">` : `<div class="dec-th">${decIco(f, 3)}</div>`}<div class="grow col"><span class="name">${esc(f.name)}</span>
       <span class="muted small">${C.n} · ${f.d.split('-').reverse().slice(0, 2).join('/')} · +${f.xp || RULES.decouverte} XP ${st ? st.abbr : ''}</span></div>
@@ -1502,13 +1502,19 @@ const DEC_K = {'park/park':'parc', 'garden/garden':'jardin', 'attraction/viewpoi
   'museum/museum':'musee', 'library/library':'biblio', 'place_of_worship':'culte', 'art_gallery/artwork':'art', 'theatre/theatre':'theatre',
   'attraction/attraction':'curio', 'monument/monument':'monument', 'castle':'chateau'};
 const DEC_R = 50, DEC_N = 3, DEC_ZONE = 1500;
+const DEC_MSG = {
+  pos: 'Touche « ◎ Moi » : les lieux mystères « ? » apparaissent autour de ta position.',
+  vue: 'Recentre la carte sur toi (« ◎ Moi ») pour chercher des lieux mystères autour de toi.',
+  vide: 'Aucun lieu public connu à moins de 1,5 km de toi (parc, église, musée, monument…). Il en apparaîtra dès que tu seras près d\'un village ou d\'une ville.'};
 const decCat = p => DEC_K[p.class + '/' + p.subclass] || DEC_K[p.class];
-let decT = 0;
+let decT = 0, decInfo = '';   // pourquoi aucun « ? » : pos (pas de position) · vue (carte pas centrée sur toi) · vide (aucun lieu public autour) · ok
+const decSet = v => { if (v !== decInfo){ decInfo = v; if (route() === 'map' && (S.mapVue || 'etab') === 'decouv') render(); } };
 function decScan(){
-  if (!LMAP || !mePos) return;
+  if (!LMAP) return; if (!mePos) return decSet('pos');
   const before = (S.decA || []).length;
   S.decA = (S.decA || []).filter(a => distM(mePos[0], mePos[1], a.lat, a.lng) < 5000);   // loin de toi (autre ville) : remplacés
-  if (S.decA.length >= DEC_N || LMAP.getZoom() < 13){ if (S.decA.length !== before){ save(); drawPins(); } return; }
+  if (S.decA.length >= DEC_N){ if (S.decA.length !== before){ save(); drawPins(); } return decSet('ok'); }
+  if (LMAP.getZoom() < 13 || !LMAP.getBounds().contains([mePos[1], mePos[0]])){ if (S.decA.length !== before){ save(); drawPins(); } return decSet(S.decA.length ? 'ok' : 'vue'); }
   const have = new Set([...S.decA, ...(S.decF || [])].map(x => x.id)), byCat = {};
   const take = (f, cat) => { const p = f.properties, nm = p['name:fr'] || p.name; if (!cat || !nm || f.geometry.type !== 'Point') return;
     const [lng, lat] = f.geometry.coordinates, id = nm + '|' + lat.toFixed(4) + '|' + lng.toFixed(4); if (have.has(id)) return;
@@ -1520,6 +1526,8 @@ function decScan(){
   while (S.decA.length < DEC_N && cats.length){ const ci = Math.floor(Math.random() * cats.length), arr = byCat[cats[ci]];
     S.decA.push(arr.splice(Math.floor(Math.random() * arr.length), 1)[0]); n++; if (!arr.length) cats.splice(ci, 1); }
   if (n || S.decA.length !== before){ save(); drawPins(); if (route() === 'map' && n) render(); }
+  let loaded = true; try { loaded = LMAP.isSourceLoaded('omt'); } catch(e){}
+  decSet(S.decA.length ? 'ok' : loaded ? 'vide' : '');   // tuiles encore en route : pas de verdict trop tôt
 }
 function decCheck(acc){
   if (!mePos || (acc ?? 999) > 80) return;
@@ -1580,7 +1588,9 @@ function ensureMap(){
   LMAP.on('zoom', pinScale); pinScale();
   fogInit(); fogCv = document.createElement('canvas'); fogCv.className = 'fog'; LMAP.getCanvasContainer().appendChild(fogCv);
   LMAP.on('render', drawFog); LMAP.on('resize', drawFog);
-  LMAP.on('idle', () => { clearTimeout(decT); decT = setTimeout(decScan, 400); });
+  // Recherche des découvertes : après chaque déplacement et dès que de nouvelles tuiles arrivent (« idle » peut ne jamais venir si une tuile échoue)
+  const decLater = () => { clearTimeout(decT); decT = setTimeout(decScan, 500); };
+  LMAP.on('idle', decLater); LMAP.on('moveend', decLater); LMAP.on('sourcedata', e => { if (e.sourceId === 'omt' && e.tile) decLater(); });
   LMAP.on('moveend', () => { const c = LMAP.getCenter(); S.mapView = {lat: +c.lat.toFixed(5), lng: +c.lng.toFixed(5), z: +LMAP.getZoom().toFixed(2)}; save(); });
   if (!S.mapView && (S.pins || []).length){ const b = new maplibregl.LngLatBounds(); S.pins.forEach(p => b.extend([p.lng, p.lat])); LMAP.fitBounds(b, {padding: 60, maxZoom: 16, duration: 0}); }
   return LMAP;
@@ -1632,8 +1642,9 @@ function geoStart(center){
   const ok = pos => {
     const was = !!mePos; mePos = [pos.coords.latitude, pos.coords.longitude]; geoErr = ''; drawMe();
     if ((pos.coords.accuracy ?? 9999) <= 300 && fogAdd(mePos[0], mePos[1]) && !first) toast('Nouvelle zone dévoilée', '', 2000);
-    decCheck(pos.coords.accuracy);
+    decCheck(pos.coords.accuracy); if (!was){ clearTimeout(decT); decT = setTimeout(decScan, 800); }
     if (first && LMAP){ LMAP.jumpTo({center: [mePos[1], mePos[0]], zoom: Math.max(LMAP.getZoom(), 16)}); first = false; }
+    if (!was && LMAP && (S.mapVue || 'etab') === 'decouv' && !first) LMAP.jumpTo({center: [mePos[1], mePos[0]], zoom: Math.max(LMAP.getZoom(), 15)});
     if (!was && route() === 'map') render();
   };
   const ko = err => {
@@ -1780,7 +1791,9 @@ const PIN_ACTS = {
   pinMe(){ if (mePos && LMAP) LMAP.easeTo({center: [mePos[1], mePos[0]]}); },
   pinCancel(){ pinMode = null; },
   vue(el){ closePops(); S.mapVue = el.dataset.v;
-    if (S.mapVue === 'decouv' && mePos && LMAP) LMAP.jumpTo({center: [mePos[1], mePos[0]], zoom: Math.max(LMAP.getZoom(), 15)}); },
+    if (S.mapVue !== 'decouv' || !LMAP) return;
+    if (mePos) LMAP.jumpTo({center: [mePos[1], mePos[0]], zoom: Math.max(LMAP.getZoom(), 15)});
+    else if (navigator.geolocation){ S.geoOn = true; geoStart(true); toast('Recherche de ta position…'); } },
   decFiche(el){ closePops(); const id = el.dataset.id; setTimeout(() => decFiche(id), 0); },
   decGo(el){ const f = (S.decF || []).find(x => x.id === el.dataset.id); if (f && LMAP){ S.mapVue = 'decouv'; LMAP.easeTo({center: [f.lng, f.lat], zoom: Math.max(LMAP.getZoom(), 16)}); } },
   photoCam(el){ closePops(); const id = el.dataset.id; setTimeout(() => photoCam(id), 0); },
