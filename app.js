@@ -104,7 +104,7 @@ const blank = () => ({
   exams:[],         // {id,name,passed}
   pomo:{},          // ancien : date → nombre de blocs de 25 min (gardé pour l'historique)
   revb:{},          // date → nombre de blocs de révision de 1 h 30
-  pins:[], geoOn:false,   // v2.5 : établissements épinglés sur la vraie carte, suivi de position autorisé
+  pins:[], geoOn:false, fog:[], fogInit:2, villes:{}, mapVilles:false,   // v2.5 : établissements épinglés sur la vraie carte, suivi de position autorisé
   gold:0, bag:[], found:{}, owned:{}, mis:{}, title:'',   // v2.2 : or, sac de breloques, collection, achats, missions, titre
   outfit:{},
   theme:'pixel',
@@ -1134,7 +1134,7 @@ function viewReglages(){
      Aucune pénalité. Après ${RULES.absenceRetour} jours sans rien, l'XP du jour de reprise compte double.</div></div>
    <div class="win flat col"><div class="qt">Crédits de la carte</div><div class="muted small">Données © les contributeurs d'OpenStreetMap (licence ODbL), tuiles OpenFreeMap, affichage MapLibre. Sons : Kenney (CC0).</div></div>
    <button class="btn danger" data-act="reset">Tout effacer</button>
-   <div class="muted small center">Life RPG · prototype v2.7.3</div>`;
+   <div class="muted small center">Life RPG · prototype v2.8</div>`;
 }
 
 /* ================= v2.2 : la Map, les missions, les breloques, l'or et le marché ================= */
@@ -1291,6 +1291,7 @@ function viewMap(snap){
         : `<button class="fab ${mePos ? '' : 'pri'}" data-act="geo">◎ Moi</button><button class="fab pri" data-act="pinAdd">+ Lieu</button>`}</div></div>
 <!--/tete-->
     <div class="row" style="gap:8px"><a class="btn grow cab-link" href="#cabane" style="text-align:center;text-decoration:none">Ta cabane</a><a class="btn grow" href="#marche" style="text-align:center;text-decoration:none">Le marché</a></div>
+    <button class="btn ${S.mapVilles ? 'pri' : ''}" data-act="villes" style="width:100%">${S.mapVilles ? 'Retour à la carte' : `Les villes (${Object.keys(S.villes || {}).length})`}</button>
     ${geoHelp}<div class="sec" id="mis-sec">Mission du jour</div>${mis}${lieux}${hist}${coll}`;
 }
 let misBoost = true;
@@ -1397,10 +1398,79 @@ const MAP_STYLE = {version:8, sources:{omt:{type:'vector', url:OFM, attribution:
   {id:'rue', type:'line', source:'omt', 'source-layer':'transportation', filter:['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service']]], layout:{'line-cap':'round', 'line-join':'round'},
     paint:{'line-color':['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], '#e8c47a', ['secondary', 'tertiary'], '#f3e3b8', '#f8eed4'],
       'line-width':ROADW([1.6, 1, .2, .3], [10.5, 8, 2.6, 5], [26, 20, 7.5, 14.5])}},
+  // v2.8 : limites des communes (vue « Les villes ») et points des villes (lus pour les débloquer, jamais affichés)
+  {id:'limites', type:'line', source:'omt', 'source-layer':'boundary', filter:['all', ['<=', ['get', 'admin_level'], 8], ['>=', ['get', 'admin_level'], 6], ['!=', ['get', 'maritime'], 1]], layout:{visibility:'none', 'line-join':'round'},
+    paint:{'line-color':'#7a3e1c', 'line-opacity':.85, 'line-width':['match', ['get', 'admin_level'], 8, 1.6, 2.6], 'line-dasharray':[3, 2]}},
+  {id:'lieux', type:'circle', source:'omt', 'source-layer':'place', filter:['in', ['get', 'class'], ['literal', ['city', 'town', 'village']]], paint:{'circle-radius':1, 'circle-opacity':0}},
 ]};
 let LMAP = null, mapDiv = null, pinMarkers = [], meMarker = null, geoWatch = null, mePos = null, pinMode = null;   // pinMode : {type, id?} pendant qu'on place ou déplace une épingle
 const pinEl = p => { const d = document.createElement('div'); d.className = 'pin-box';
-  d.innerHTML = `<div class="pin ${p.type === 'maison' ? 'home' : ''}"><div class="pin-ico">${pix((PT[p.type] || PT.autre).g, 2.4)}</div><span class="pin-name">${esc(p.name)}</span></div>`; return d; };
+  d.innerHTML = `<div class="pin ${p.type === 'maison' ? 'home' : ''}"><span class="pin-name">${esc(p.name)}</span><div class="pin-ico">${pix((PT[p.type] || PT.autre).g, 2.4)}</div></div>`; return d; };
+/* ---- Brouillard de guerre (v2.8) : seuls les coins où tu es vraiment passé sont dévoilés ----
+   S.fog = cellules visitées [lat,lng] (grille ~500 m), dévoilées sur FOG_R mètres autour. */
+const FOG_R = 1500, FOG_CELL = .005;
+let fogCv = null;
+function fogInit(){
+  if (S.fogInit) return; S.fog = S.fog || [];
+  (S.pins || []).forEach(p => fogAdd(p.lat, p.lng, true));   // une seule fois : les lieux déjà épinglés comptent comme visités
+  S.fogInit = 1; save();   // 1 = premier passage (déblocages silencieux), 2 = ensuite
+}
+function fogAdd(lat, lng, quiet){
+  S.fog = S.fog || []; const k = [+(Math.round(lat / FOG_CELL) * FOG_CELL).toFixed(4), +(Math.round(lng / FOG_CELL) * FOG_CELL).toFixed(4)];
+  if (S.fog.some(c => c[0] === k[0] && c[1] === k[1])) return false;
+  S.fog.push(k); if (!quiet){ save(); drawFog(); } return true;
+}
+function drawFog(){
+  if (!fogCv || !LMAP) return;
+  const W = LMAP.getContainer().clientWidth, H = LMAP.getContainer().clientHeight, Q = 3;   // 1 pixel de brouillard = 3 points : bord pixelisé
+  const w = Math.ceil(W / Q), h = Math.ceil(H / Q); if (fogCv.width !== w || fogCv.height !== h){ fogCv.width = w; fogCv.height = h; }
+  const x = fogCv.getContext('2d'); x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, w, h);
+  x.fillStyle = 'rgba(46,36,56,.86)'; x.fillRect(0, 0, w, h);
+  const b = LMAP.getBounds(), z = LMAP.getZoom(), lat0 = LMAP.getCenter().lat;
+  const mpp = 40075016.686 * Math.cos(lat0 * Math.PI / 180) / (512 * Math.pow(2, z));   // mètres par point d'écran
+  const r = FOG_R / mpp / Q, padLat = FOG_R / 111000, padLng = padLat / Math.max(.2, Math.cos(lat0 * Math.PI / 180));
+  x.globalCompositeOperation = 'destination-out';
+  (S.fog || []).forEach(c => {
+    if (c[0] < b.getSouth() - padLat || c[0] > b.getNorth() + padLat || c[1] < b.getWest() - padLng || c[1] > b.getEast() + padLng) return;
+    const pt = LMAP.project([c[1], c[0]]), px = pt.x / Q, py = pt.y / Q;
+    if (r < 1.5){ x.fillStyle = '#000'; x.fillRect(px - 1, py - 1, 2, 2); return; }
+    const g = x.createRadialGradient(px, py, r * .55, px, py, r); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = g; x.beginPath(); x.arc(px, py, r, 0, 7); x.fill();
+  });
+}
+/* ---- Villes découvertes (v2.8) ----
+   Le nom vient des données de la carte déjà téléchargées (couche « place ») : aucune position n'est envoyée à un service.
+   Une zone dévoilée débloque la ville, le bourg ou le village le plus proche (≤ 10 / 5 / 3 km). */
+const VMAX = {city: 10000, town: 5000, village: 3000};
+let villeMarkers = [], villeT = 0;
+const distM = (a, b, c, d) => { const k = Math.PI / 180, x = (d - b) * k * Math.cos((a + c) / 2 * k), y = (c - a) * k; return Math.sqrt(x * x + y * y) * 6371000; };
+function villesScan(){
+  if (!LMAP || !(S.fog || []).length) return;
+  let fs = []; try { fs = LMAP.querySourceFeatures('omt', {sourceLayer: 'place'}); } catch(e){ return; }
+  const pl = []; const seen = new Set();
+  fs.forEach(f => { const c = f.properties.class; if (!VMAX[c] || f.geometry.type !== 'Point') return; const n = f.properties['name:fr'] || f.properties.name || f.properties['name:latin']; if (!n) return;
+    const [lng, lat] = f.geometry.coordinates, k = n + '|' + lat.toFixed(2) + '|' + lng.toFixed(2); if (seen.has(k)) return; seen.add(k); pl.push({n, lat, lng, c}); });
+  if (!pl.length) return;
+  S.villes = S.villes || {}; const neu = [];
+  S.fog.forEach(([la, lo]) => {
+    let best = null, bd = 1e9; pl.forEach(p => { const d = distM(la, lo, p.lat, p.lng); if (d <= VMAX[p.c] && d < bd){ bd = d; best = p; } });
+    if (best){ const k = best.n + '|' + best.lat.toFixed(2) + '|' + best.lng.toFixed(2); if (!S.villes[k]){ S.villes[k] = {n: best.n, lat: +best.lat.toFixed(5), lng: +best.lng.toFixed(5), c: best.c, d: today()}; neu.push(best.n); } }
+  });
+  if (neu.length){ save(); drawVilles(); if (S.fogInit === 2) { toast(neu.length === 1 ? `Ville découverte : ${neu[0]}` : `${neu.length} villes découvertes`, '', 3500); try { play('quete'); } catch(e){} } }
+  S.fogInit = 2;   // les déblocages du tout premier passage (lieux déjà épinglés) se font sans fanfare
+}
+function drawVilles(){
+  villeMarkers.forEach(m => m.remove()); villeMarkers = [];
+  if (!LMAP) return; const on = !!S.mapVilles;
+  if (LMAP.getLayer('limites')) LMAP.setLayoutProperty('limites', 'visibility', on ? 'visible' : 'none');
+  mapDiv.classList.toggle('villes', on);
+  if (!on) return;
+  Object.values(S.villes || {}).forEach(v => {
+    const d = document.createElement('div'); d.className = 'ville-ban ' + v.c; d.innerHTML = `<span>${esc(v.n)}</span>`;
+    d.title = `Découverte le ${v.d}`; d.addEventListener('click', e => { e.stopPropagation(); toast(`${v.n} · découverte le ${v.d.split('-').reverse().join('/')}`, '', 2500); });
+    villeMarkers.push(new maplibregl.Marker({element: d, anchor: 'center'}).setLngLat([v.lng, v.lat]).addTo(LMAP));
+  });
+}
 const closePops = () => pinMarkers.forEach(m => m.getPopup() && m.getPopup().isOpen() && m.togglePopup());
 function ensureMap(){
   if (LMAP || typeof maplibregl === 'undefined') return LMAP;
@@ -1410,6 +1480,13 @@ function ensureMap(){
   LMAP.touchZoomRotate.disableRotation();
   LMAP.on('load', () => mapDiv.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));   // crédits repliés derrière le petit « i »
   LMAP.addControl(new maplibregl.NavigationControl({showCompass: false}), 'top-right');
+  const pinScale = () => { const z = LMAP.getZoom(), k = Math.max(.32, Math.min(1, .32 + (z - 10.5) * .68 / 5));
+    mapDiv.style.setProperty('--ps', k.toFixed(3)); mapDiv.classList.toggle('far', k < .6); };
+  LMAP.on('zoom', pinScale); pinScale();
+  fogInit(); fogCv = document.createElement('canvas'); fogCv.className = 'fog'; LMAP.getCanvasContainer().appendChild(fogCv);
+  LMAP.on('render', drawFog); LMAP.on('resize', drawFog);
+  LMAP.on('idle', () => { clearTimeout(villeT); villeT = setTimeout(villesScan, 300); });
+  LMAP.on('load', drawVilles);
   LMAP.on('moveend', () => { const c = LMAP.getCenter(); S.mapView = {lat: +c.lat.toFixed(5), lng: +c.lng.toFixed(5), z: +LMAP.getZoom().toFixed(2)}; save(); });
   if (!S.mapView && (S.pins || []).length){ const b = new maplibregl.LngLatBounds(); S.pins.forEach(p => b.extend([p.lng, p.lat])); LMAP.fitBounds(b, {padding: 60, maxZoom: 16, duration: 0}); }
   return LMAP;
@@ -1440,7 +1517,7 @@ function drawPins(){
         ${p.type === 'maison' ? '<a class="pb pri cab-link pop-in" href="#cabane">Entrer</a>' : ''}
       </div></div>`);
     pop.on('open', () => LMAP.easeTo({center: [p.lng, p.lat], offset: [0, Math.max(0, Math.round(mapDiv.clientHeight / 2 - 62))], duration: 250}));   // la bulle tient au-dessus de l'épingle
-    pinMarkers.push(new maplibregl.Marker({element: pinEl(p), anchor: 'top', offset: [0, -36]})   // la pointe de l'épingle est sur le lieu exact
+    pinMarkers.push(new maplibregl.Marker({element: pinEl(p), anchor: 'bottom'})   // la pointe de l'épingle (bas de l'élément) est sur le lieu exact
       .setLngLat([p.lng, p.lat]).setPopup(pop).addTo(LMAP));
   });
 }
@@ -1458,6 +1535,7 @@ function geoStart(center){
   let first = center;
   const ok = pos => {
     const was = !!mePos; mePos = [pos.coords.latitude, pos.coords.longitude]; geoErr = ''; drawMe();
+    if ((pos.coords.accuracy || 9999) <= 300 && fogAdd(mePos[0], mePos[1]) && !first) toast('Nouvelle zone dévoilée', '', 2000);
     if (first && LMAP){ LMAP.jumpTo({center: [mePos[1], mePos[0]], zoom: Math.max(LMAP.getZoom(), 16)}); first = false; }
     if (!was && route() === 'map') render();
   };
@@ -1603,6 +1681,7 @@ const PIN_ACTS = {
     if (LMAP) LMAP.jumpTo({center: [p.lng, p.lat], zoom: Math.max(LMAP.getZoom(), 17)}); },
   pinMe(){ if (mePos && LMAP) LMAP.easeTo({center: [mePos[1], mePos[0]]}); },
   pinCancel(){ pinMode = null; },
+  villes(){ closePops(); S.mapVilles = !S.mapVilles; drawVilles(); },
   photoCam(el){ closePops(); const id = el.dataset.id; setTimeout(() => photoCam(id), 0); },
   photoView(el){ closePops(); const id = el.dataset.id; setTimeout(() => photoView(id), 0); },
   pinOk(){ if (!pinMode || !LMAP) return; const c = LMAP.getCenter(), m = pinMode; pinMode = null;

@@ -3,6 +3,7 @@
    police système lisible pour les textes longs (noms de cours, exercices, livres). */
 @font-face{font-family:'Press Start 2P';src:url(fonts/pressstart2p.woff2) format('woff2');font-display:swap}
 @font-face{font-family:'VT323';src:url(fonts/vt323.woff2) format('woff2');font-display:swap}
+@font-face{font-family:'Medieval';src:url(fonts/medievalsharp.ttf) format('truetype');font-display:swap}
 @font-face{font-family:'Pixelify';src:url(fonts/pixelify.ttf) format('truetype');font-display:swap}
 
 :root{
@@ -314,7 +315,7 @@ details.jpage .jtext{white-space:pre-wrap;margin-top:6px;line-height:1.4}
 .pin-ico{width:30px;height:30px;display:flex;align-items:center;justify-content:center;background:#f3e3c0;border:2px solid #1a1222;box-shadow:0 0 0 2px #b8862e,0 3px 0 2px rgba(0,0,0,.35);border-radius:50% 50% 50% 4px;transform:rotate(-45deg)}
 .pin-ico svg{transform:rotate(45deg)}
 .pin.home .pin-ico{background:#ffe08a;box-shadow:0 0 0 2px #c8323a,0 3px 0 2px rgba(0,0,0,.35)}
-.pin-name{margin-top:4px;font-family:var(--fm);font-size:14px;line-height:1;color:#1a1222;background:rgba(243,236,216,.9);padding:1px 4px;border:1px solid #5a3418;white-space:nowrap;pointer-events:none}
+.pin-name{margin-bottom:5px;font-family:-apple-system,system-ui,'Helvetica Neue',Arial,sans-serif;font-size:9px;font-weight:600;line-height:1.15;color:#1a1222;background:#f3ecd8;padding:1px 4px;border:1px solid #5a3418;border-radius:2px;white-space:nowrap;max-width:110px;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .me{filter:drop-shadow(0 0 3px #fff7d0) drop-shadow(0 2px 0 rgba(0,0,0,.4))}
 .pop-wrap .maplibregl-popup-content{background:#2a1f33;color:#fff7e6;border:2px solid #f0b46a;border-radius:4px;padding:10px 12px;font-family:var(--fm);font-size:17px;line-height:1.2}
 .pop-wrap .maplibregl-popup-tip{border-top-color:#f0b46a}
@@ -399,3 +400,17 @@ html,body,button,a,input,textarea,select,.btn,.fab,.maplibregl-ctrl button{touch
 /* v2.7.3 : la carte ne passe plus jamais sous le bord du haut fixe (taille calculée en JS, marge en bas) */
 .pane-head:has(.map-box.real){max-height:none;overflow:visible;padding-bottom:12px}
 .map-box.real .map-fab{bottom:12px}
+
+/* v2.8 : épingles qui rétrécissent au dézoom (pointe fixe sur le lieu), nom au-dessus, brouillard */
+.pin{transform:scale(var(--ps,1));transform-origin:50% 100%;padding-bottom:7px}
+#carte.far .pin-name{display:none}
+.fog{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;image-rendering:pixelated;image-rendering:crisp-edges}
+/* Bannières des villes (vue « Les villes ») */
+.ville-ban{position:relative;cursor:pointer;padding:3px 14px 4px;background:linear-gradient(180deg,#f6e4b4,#e2c487);border:2px solid #5a3418;box-shadow:0 2px 0 rgba(0,0,0,.35);font-family:'Medieval',Georgia,serif;font-size:15px;line-height:1.1;color:#4a1e0c;white-space:nowrap;text-shadow:0 1px 0 rgba(255,246,220,.7)}
+.ville-ban::before,.ville-ban::after{content:'';position:absolute;top:5px;width:10px;height:100%;background:#c99a52;border:2px solid #5a3418;z-index:-1}
+.ville-ban::before{left:-9px;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,40% 50%)}
+.ville-ban::after{right:-9px;clip-path:polygon(0 0,100% 0,60% 50%,100% 100%,0 100%)}
+.ville-ban.city{font-size:19px;padding:4px 16px 5px}
+.ville-ban.village{font-size:13px}
+#carte.villes .pin-name{display:none}
+#carte.villes .pin{opacity:.75}
