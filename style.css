@@ -338,3 +338,5 @@ details.jpage .jtext{white-space:pre-wrap;margin-top:6px;line-height:1.4}
 #carte .maplibregl-ctrl-attrib.maplibregl-compact-show{opacity:1}
 body[data-route=map] #sky::before,body[data-route=marche] #sky::before{opacity:0}
 .map-box.real .map-hint{left:8px;right:52px;top:8px;transform:none;width:auto;max-width:none;white-space:normal;text-align:center;line-height:1.6}
+/* v2.5.5 : pas de zoom de page par double appui (Safari iOS) */
+html,body,button,a,input,textarea,select,.btn,.fab,.maplibregl-ctrl button{touch-action:manipulation}
