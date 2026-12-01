@@ -357,10 +357,13 @@ html,body,button,a,input,textarea,select,.btn,.fab,.maplibregl-ctrl button{touch
 #carte .pop-wrap a.pb{color:#1a1222;text-decoration:none}
 .pb{padding:6px 5px;white-space:nowrap}
 /* v2.6 : photos pixelisées */
-.cam-dlg,.ph-dlg{max-width:420px}
+.cam-dlg,.ph-dlg{max-width:420px;width:100%;min-width:0;box-sizing:border-box}
+.pbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+.pbtns .btn{min-width:0;width:100%;box-sizing:border-box;padding-left:4px;padding-right:4px;text-align:center;justify-content:center;white-space:nowrap;overflow:hidden}
+.pbtns .full{grid-column:1/-1}
 .cam-view{position:relative;width:100%;aspect-ratio:4/3;background:#120c18;border:3px solid #1a1222;box-shadow:0 0 0 2px #d9a35a}
 .cam-view canvas{width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
 .cam-view video{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .cam-msg{position:absolute;inset:auto 8px 8px 8px;text-align:center;color:#fff7e6;text-shadow:0 2px 0 #120c18}
 .ph-thumb{display:block;flex:none;width:64px;height:48px;image-rendering:pixelated;image-rendering:crisp-edges;border:2px solid #d9a35a;cursor:pointer}
-.ph-big{width:100%;aspect-ratio:4/3;image-rendering:pixelated;image-rendering:crisp-edges;border:3px solid #1a1222;box-shadow:0 0 0 2px #d9a35a}
+.ph-big{display:block;width:100%;max-width:100%;box-sizing:border-box;aspect-ratio:4/3;image-rendering:pixelated;image-rendering:crisp-edges;border:3px solid #1a1222;box-shadow:0 0 0 2px #d9a35a}

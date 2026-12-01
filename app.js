@@ -1134,7 +1134,7 @@ function viewReglages(){
      Aucune pénalité. Après ${RULES.absenceRetour} jours sans rien, l'XP du jour de reprise compte double.</div></div>
    <div class="win flat col"><div class="qt">Crédits de la carte</div><div class="muted small">Données © les contributeurs d'OpenStreetMap (licence ODbL), tuiles OpenFreeMap, affichage MapLibre. Sons : Kenney (CC0).</div></div>
    <button class="btn danger" data-act="reset">Tout effacer</button>
-   <div class="muted small center">Life RPG · prototype v2.6</div>`;
+   <div class="muted small center">Life RPG · prototype v2.6.1</div>`;
 }
 
 /* ================= v2.2 : la Map, les missions, les breloques, l'or et le marché ================= */
@@ -1489,15 +1489,15 @@ function photoCam(pinId){
   const m = document.createElement('div'); m.className = 'modal';
   m.innerHTML = `<div class="win dlg cam-dlg"><div class="ttl" style="color:var(--accent)">PHOTO · ${esc(p.name)}</div>
     <div class="cam-view"><canvas width="${PH_W}" height="${PH_H}"></canvas><video playsinline muted autoplay></video><div class="cam-msg small"></div></div>
-    <div class="row wrap" style="gap:8px"><button class="btn grow no" data-c="x">Annuler</button><button class="btn grow pri" data-c="shot" disabled>Prendre</button></div>
+    <div class="pbtns"><button class="btn pri full" data-c="shot" disabled>Prendre</button><button class="btn full" data-c="x">Annuler</button></div>
     <label class="btn sm ghost" style="text-align:center">Choisir une photo existante<input type="file" accept="image/*" hidden></label></div>`;
   document.body.appendChild(m);
   const cv = m.querySelector('canvas'), video = m.querySelector('video'), msg = m.querySelector('.cam-msg'), shot = m.querySelector('[data-c=shot]');
   let frozen = false;
   const close = () => { camStop(); m.remove(); };
   const keep = () => { p.photo = cv.toDataURL('image/png'); close(); toast('Photo enregistrée'); commit(); };
-  const setFrozen = f => { frozen = f; shot.textContent = f ? 'Garder' : 'Prendre'; shot.dataset.c = f ? 'keep' : 'shot';
-    let again = m.querySelector('[data-c=again]'); if (f && !again){ again = document.createElement('button'); again.className = 'btn grow'; again.dataset.c = 'again'; again.textContent = 'Reprendre'; shot.before(again); } else if (!f && again) again.remove(); };
+  const setFrozen = f => { frozen = f; shot.textContent = f ? 'Garder' : 'Prendre'; shot.dataset.c = f ? 'keep' : 'shot'; shot.classList.toggle('full', !f);
+    let again = m.querySelector('[data-c=again]'); if (f && !again){ again = document.createElement('button'); again.className = 'btn'; again.dataset.c = 'again'; again.textContent = 'Reprendre'; shot.before(again); } else if (!f && again) again.remove(); };
   const loop = () => { if (!frozen && video.readyState >= 2) pixelize(video, video.videoWidth, video.videoHeight, cv); camLoop = requestAnimationFrame(loop); };
   m.addEventListener('click', ev => {
     ev.stopPropagation(); const c = ev.target.closest('[data-c]')?.dataset.c;
@@ -1523,13 +1523,13 @@ function photoView(pinId){
   document.querySelector('.modal')?.remove();
   const m = document.createElement('div'); m.className = 'modal';
   m.innerHTML = `<div class="win dlg ph-dlg"><div class="ttl" style="color:var(--accent)">${esc(p.name)}</div><img class="ph-big" src="${p.photo}" alt="">
-    <div class="row" style="gap:8px"><button class="btn grow" data-c="x">Fermer</button><button class="btn grow" data-c="retake">Reprendre</button><button class="btn danger" data-c="del">X</button></div></div>`;
+    <div class="pbtns"><button class="btn" data-c="x">Fermer</button><button class="btn" data-c="retake">Reprendre</button><button class="btn danger full" data-c="del">Supprimer la photo</button></div></div>`;
   m.addEventListener('click', ev => {
     ev.stopPropagation(); const c = ev.target.closest('[data-c]')?.dataset.c;
     if (c === 'x' || ev.target === m) m.remove();
     else if (c === 'retake'){ m.remove(); photoCam(p.id); }
     else if (c === 'del'){ if (ev.target.closest('[data-c]').dataset.sure){ delete p.photo; m.remove(); toast('Photo supprimée'); commit(); }
-      else { const b = ev.target.closest('[data-c]'); b.dataset.sure = '1'; b.textContent = 'Supprimer ?'; } }
+      else { const b = ev.target.closest('[data-c]'); b.dataset.sure = '1'; b.textContent = 'Sûr ? Touche encore'; } }
   });
   document.body.appendChild(m);
 }
