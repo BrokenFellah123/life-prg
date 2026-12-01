@@ -6,6 +6,7 @@
 
 /* ================= Règles du jeu (valeurs modifiables ici) ================= */
 const RULES = {
+  decouverte: 20,      // XP par lieu découvert sur la carte (v2.11)
   seance: 50,          // XP par séance terminée
   semaine4: 10,        // bonus si 4 séances dans la semaine (lundi→dimanche)
   record: 25,          // bonus par nouveau record de charge (provisoire)
@@ -104,7 +105,7 @@ const blank = () => ({
   exams:[],         // {id,name,passed}
   pomo:{},          // ancien : date → nombre de blocs de 25 min (gardé pour l'historique)
   revb:{},          // date → nombre de blocs de révision de 1 h 30
-  pins:[], geoOn:false, fog:[], fogInit:2,   // v2.5 : établissements épinglés sur la vraie carte, suivi de position autorisé
+  pins:[], geoOn:false, fog:[], fogInit:2, decA:[], decF:[], mapVue:'etab',   // v2.5 : établissements épinglés sur la vraie carte, suivi de position autorisé
   gold:0, bag:[], found:{}, owned:{}, mis:{}, title:'',   // v2.2 : or, sac de breloques, collection, achats, missions, titre
   outfit:{},
   theme:'pixel',
@@ -273,6 +274,7 @@ function computeEvents(){
   for (const d in S.revb || {}) if (S.revb[d] > 0) push(d, 'sav', S.revb[d]*RULES.revBloc, `Révision : ${S.revb[d]} × 1 h 30`);
   for (const q of S.tquests || []) if (q.done) push(q.done, q.stat, RULES.queteDemain, `Quête du jour : ${q.text}`);
   for (const d in S.dqDone || {}) for (const id in S.dqDone[d]){ const x = S.dqDone[d][id]; if (x.xp > 0) push(d, x.stat, x.xp, `Quête quotidienne : ${x.text}`); }
+  for (const f of S.decF || []) push(f.d, f.stat, f.xp || RULES.decouverte, `Découverte : ${f.name}`);
   for (const q of S.mquests || []) if (q.done && q.xp > 0 && q.stat) push(q.done, q.stat, q.xp, `Quête ${q.type === 'main' ? 'principale' : 'secondaire'} : ${q.text}`);
   for (const x of S.exams) if (x.passed) push(x.passed, 'sav', RULES.examen, `Examen réussi : ${x.name}`);
   // Sagesse
@@ -1134,7 +1136,7 @@ function viewReglages(){
      Aucune pénalité. Après ${RULES.absenceRetour} jours sans rien, l'XP du jour de reprise compte double.</div></div>
    <div class="win flat col"><div class="qt">Crédits de la carte</div><div class="muted small">Données © les contributeurs d'OpenStreetMap (licence ODbL), tuiles OpenFreeMap, affichage MapLibre. Sons : Kenney (CC0).</div></div>
    <button class="btn danger" data-act="reset">Tout effacer</button>
-   <div class="muted small center">Life RPG · prototype v2.10.1</div>`;
+   <div class="muted small center">Life RPG · prototype v2.11</div>`;
 }
 
 /* ================= v2.2 : la Map, les missions, les breloques, l'or et le marché ================= */
@@ -1276,6 +1278,8 @@ function viewMap(snap){
   const coll = `<div class="sec">Collection · ${nf}/${TRINKETS.length} breloques</div><div class="win flat"><div class="coll">${TRINKETS.map(x => S.found[x.k]
       ? `<div title="${esc(x.name)}" style="--rc:${RARE[x.r].c}">${pix(x.g, 3)}</div>` : `<div title="Inconnue">${pix(x.g, 3, true)}</div>`).join('')}</div>
     <div class="muted small">Les silhouettes sombres restent à trouver. Il paraît qu'un coffre au trésor dort quelque part…</div></div>`;
+  if (S.mapVilles !== undefined){ if (S.mapVilles) S.mapVue = 'villes'; delete S.mapVilles; }
+  const vue = S.mapVue || 'etab';
   const pins = (S.pins || []).slice().sort((a, b) => (a.type === 'maison' ? -1 : 0) - (b.type === 'maison' ? -1 : 0) || a.name.localeCompare(b.name));
   const geoHelp = geoErr === 'refus' ? `<div class="win flat col"><div class="qt">Autoriser ta position (Safari)</div><div class="muted small">1. Dans Safari, touche « aA » à gauche de l'adresse › Réglages du site web › Position › Autoriser.<br>2. Réglages de l'iPhone › Safari › Position (tout en bas, « Réglages des sites web ») › Demander ou Autoriser.<br>3. Réglages › Confidentialité et sécurité › Service de localisation : activé, et « Sites web Safari » sur « Lorsque l'app est active ».<br>Puis recharge la page et touche « ◎ Moi ».</div></div>` : '';
   const geoLine = S.geoOn ? `<div class="row small" style="gap:8px;margin-top:6px"><span class="grow muted">Position suivie pendant que la carte est ouverte.</span><button class="btn sm ghost" data-act="geoOff">Couper</button></div>` : '';
@@ -1285,14 +1289,30 @@ function viewMap(snap){
     : `<div class="muted small">Ta carte est vide : seulement les rues. Touche « + Lieu » sur la carte, bouge la carte sous l'épingle, puis « ✓ Valider ici ». Commence par épingler ta cabane là où tu habites : elle mène à l'intérieur de ta cabane, au marché et aux missions.</div>`}${geoLine}</div>`;
   return `<div class="row"><div class="grow"><div class="ttl big">La carte</div><div class="muted small">${pinMode ? 'Bouge la carte sous l\'épingle, puis valide' : 'Tes rues, tes lieux.'}</div></div>
       <div class="col" style="align-items:flex-end;gap:2px"><span class="ttl">${orTxt(S.gold)}</span><span class="muted small">${nBag} breloque${nBag > 1 ? 's' : ''} dans le sac</span></div></div>
+    <div class="vue-tabs">${[['etab', 'Établissements'], ['villes', 'Villes'], ['decouv', 'Découvertes']].map(([k, l]) => `<button class="${vue === k ? 'on' : ''}" data-act="vue" data-v="${k}">${l}</button>`).join('')}</div>
     <div class="map-box real"><div id="mapslot"></div>
-      ${geoErr === 'refus' && !mePos ? '<div class="map-hint err">Safari bloque ta position : marche à suivre sous la carte</div>' : pinMode ? `<div class="map-hint">Fais glisser et zoome la carte : l'épingle reste au centre</div><div class="map-cross"><div class="pin ${pinMode.type === 'maison' ? 'home' : ''}"><div class="pin-ico">${pix((PT[pinMode.type] || PT.autre).g, 2.4)}</div></div><i></i></div>` : !(S.pins || []).length ? `<div class="map-hint big">${mePos ? 'Touche « + Lieu » pour épingler ta cabane' : '1. Touche « ◎ Moi » pour te trouver<br>2. Puis « + Lieu » pour ajouter un lieu'}</div>` : ''}
+      ${geoErr === 'refus' && !mePos ? '<div class="map-hint err">Safari bloque ta position : marche à suivre sous la carte</div>' : pinMode ? `<div class="map-hint">Fais glisser et zoome la carte : l'épingle reste au centre</div><div class="map-cross"><div class="pin ${pinMode.type === 'maison' ? 'home' : ''}"><div class="pin-ico">${pix((PT[pinMode.type] || PT.autre).g, 2.4)}</div></div><i></i></div>` : vue === 'decouv' && !mePos ? '<div class="map-hint big">Touche « ◎ Moi » : des lieux mystères « ? » apparaîtront autour de toi</div>' : vue !== 'decouv' && !(S.pins || []).length ? `<div class="map-hint big">${mePos ? 'Touche « + Lieu » pour épingler ta cabane' : '1. Touche « ◎ Moi » pour te trouver<br>2. Puis « + Lieu » pour ajouter un lieu'}</div>` : ''}
       <div class="map-fab">${pinMode ? `<button class="fab" data-act="pinCancel">✕ Annuler</button>${mePos ? '<button class="fab" data-act="pinMe">◎</button>' : ''}<button class="fab pri" data-act="pinOk">✓ Valider ici</button>`
         : `<button class="fab ${mePos ? '' : 'pri'}" data-act="geo">◎ Moi</button><button class="fab pri" data-act="pinAdd">+ Lieu</button>`}</div></div>
 <!--/tete-->
     <div class="row" style="gap:8px"><a class="btn grow cab-link" href="#cabane" style="text-align:center;text-decoration:none">Ta cabane</a><a class="btn grow" href="#marche" style="text-align:center;text-decoration:none">Le marché</a></div>
-    <button class="btn ${S.mapVilles ? 'pri' : ''}" data-act="villes" style="width:100%">${S.mapVilles ? 'Voir les établissements' : 'Les villes'}</button>
-    ${geoHelp}<div class="sec" id="mis-sec">Mission du jour</div>${mis}${lieux}${hist}${coll}`;
+    ${geoHelp}${vue === 'decouv' ? carnet() : ''}<div class="sec" id="mis-sec">Mission du jour</div>${mis}${vue === 'decouv' ? '' : lieux}${hist}${coll}`;
+}
+// Carnet d'exploration : chaque découverte est rangée sous le parchemin de ville le plus proche (≤ 10 km)
+function carnet(){
+  const villes = (S.pins || []).filter(p => p.type === 'ville'), G = {};
+  (S.decF || []).forEach(f => { let best = null, bd = 10000; villes.forEach(v => { const d = distM(f.lat, f.lng, v.lat, v.lng); if (d <= bd){ bd = d; best = v; } });
+    (G[best ? best.name : ''] = G[best ? best.name : ''] || []).push(f); });
+  const keys = Object.keys(G).sort((a, b) => !a - !b || a.localeCompare(b));
+  const near = mePos && (S.decA || []).length ? Math.min(...S.decA.map(a => distM(mePos[0], mePos[1], a.lat, a.lng))) : null;
+  const act = `<div class="muted small">${(S.decA || []).length ? `${S.decA.length} lieu${S.decA.length > 1 ? 'x' : ''} mystère${S.decA.length > 1 ? 's' : ''} « ? » sur la carte${near != null ? ` · le plus proche à ${near < 1000 ? Math.round(near) + ' m' : (near / 1000).toFixed(1).replace('.', ',') + ' km'}` : ''}. Approche-toi à moins de ${DEC_R} m pour le découvrir.`
+    : mePos ? 'Zoome la carte autour de toi : des lieux mystères vont apparaître.' : 'Touche « ◎ Moi » sur la carte : des lieux mystères apparaîtront autour de toi.'}</div>`;
+  const row = f => { const C = DEC_C[f.c] || DEC_C.curio, st = STATS.find(x => x.k === f.stat);
+    return `<div class="row shop-row">${f.photo ? `<img class="dec-th" src="${f.photo}" alt="">` : `<div class="dec-th">${decIco(f, 3)}</div>`}<div class="grow col"><span class="name">${esc(f.name)}</span>
+      <span class="muted small">${C.n} · ${f.d.split('-').reverse().slice(0, 2).join('/')} · +${f.xp || RULES.decouverte} XP ${st ? st.abbr : ''}</span></div>
+      <div class="col" style="gap:4px"><button class="btn sm" data-act="decFiche" data-id="${esc(f.id)}">Fiche</button><button class="btn sm ghost" data-act="decGo" data-id="${esc(f.id)}">Voir</button></div></div>`; };
+  return `<div class="sec">Carnet d'exploration · ${(S.decF || []).length}</div><div class="win flat col">${act}
+    ${keys.map(k => `<div class="dec-ville">${k ? esc(k) : 'Terres inconnues'}</div>${G[k].sort((a, b) => b.d.localeCompare(a.d)).map(row).join('')}`).join('')}</div>`;
 }
 let misBoost = true;
 const misBg = k => `<canvas class="mis-bg" width="300" height="120" data-k="${k}"></canvas>`;
@@ -1399,6 +1419,9 @@ const MAP_STYLE = {version:8, sources:{omt:{type:'vector', url:OFM, attribution:
   {id:'rue', type:'line', source:'omt', 'source-layer':'transportation', filter:['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service']]], layout:{'line-cap':'round', 'line-join':'round'},
     paint:{'line-color':['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], '#e8c47a', ['secondary', 'tertiary'], '#f3e3b8', '#f8eed4'],
       'line-width':ROADW([1.6, 1, .2, .3], [10.5, 8, 2.6, 5], [26, 20, 7.5, 14.5])}},
+  // v2.11 : lieux publics et sommets, lus pour choisir les découvertes (jamais affichés)
+  {id:'poi-x', type:'circle', source:'omt', 'source-layer':'poi', minzoom:13, filter:['has', 'name'], paint:{'circle-radius':1, 'circle-opacity':0}},
+  {id:'pic-x', type:'circle', source:'omt', 'source-layer':'mountain_peak', filter:['has', 'name'], paint:{'circle-radius':1, 'circle-opacity':0}},
 ]};
 let LMAP = null, mapDiv = null, pinMarkers = [], meMarker = null, geoWatch = null, mePos = null, pinMode = null;   // pinMode : {type, id?} pendant qu'on place ou déplace une épingle
 // Fait glisser la carte pour qu'un élément ouvert sur la carte soit entièrement visible (pad = marge du bas, au-dessus des boutons)
@@ -1455,6 +1478,94 @@ function drawFog(){
     x.fillStyle = g; x.beginPath(); x.arc(px, py, r, 0, 7); x.fill();
   });
 }
+/* ---- Découvertes (v2.11) ----
+   L'app choisit jusqu'à 3 lieux publics réels et nommés autour de toi (données de la carte déjà téléchargées).
+   À moins de 50 m de ta vraie position, le lieu est découvert : fiche + XP. */
+const distM = (a, b, c, d) => { const k = Math.PI / 180, x = (d - b) * k * Math.cos((a + c) / 2 * k), y = (c - a) * k; return Math.sqrt(x * x + y * y) * 6371000; };
+const DEC_C = {
+  parc:    {n:'Parc', stat:'for', ico:'parc', txt:'Un coin de verdure où les voyageurs reprennent leur souffle.'},
+  jardin:  {n:'Jardin', stat:'for', ico:'parc', txt:'Un jardin paisible, à l\'abri du tumulte de la ville.'},
+  vue:     {n:'Point de vue', stat:'for', ico:'autre', txt:'D\'ici, le regard porte loin sur le royaume.'},
+  sommet:  {n:'Sommet', stat:'for', ico:'autre', txt:'Les nuages passent à portée de main. Peu de gens montent jusqu\'ici.'},
+  stade:   {n:'Arène sportive', stat:'for', ico:'sport', txt:'Ici, les champions s\'affrontent et s\'entraînent.'},
+  musee:   {n:'Musée', stat:'sav', ico:'ecole', txt:'Les trésors et le savoir des anciens y sont gardés.'},
+  biblio:  {n:'Bibliothèque', stat:'sav', ico:'biblio', txt:'Des milliers de grimoires attendent les esprits curieux.'},
+  culte:   {n:'Lieu de culte', stat:'sag', ico:'culte', txt:'Un lieu de recueillement, chargé de siècles de silence.'},
+  art:     {n:'Œuvre d\'art', stat:'sag', ico:'autre', txt:'Une œuvre laissée par un artiste pour les passants.'},
+  theatre: {n:'Théâtre', stat:'sag', ico:'cinema', txt:'Les troupes y font revivre légendes et comédies.'},
+  curio:   {n:'Curiosité', stat:'sag', ico:'autre', txt:'Un lieu singulier que les cartographes ont jugé digne d\'être noté.'},
+  monument:{n:'Monument', stat:'str', ico:'autre', txt:'Il garde la mémoire des batailles et des héros d\'autrefois.'},
+  chateau: {n:'Château', stat:'str', ico:'autre', txt:'Une place forte d\'un autre âge. Ses murs racontent des sièges oubliés.'},
+};
+// type de lieu sur la carte (classe/sous-classe) → catégorie de découverte. Tout le reste (commerces, restos…) est ignoré.
+const DEC_K = {'park/park':'parc', 'garden/garden':'jardin', 'attraction/viewpoint':'vue', 'stadium':'stade', 'sports_centre/sports_centre':'stade',
+  'museum/museum':'musee', 'library/library':'biblio', 'place_of_worship':'culte', 'art_gallery/artwork':'art', 'theatre/theatre':'theatre',
+  'attraction/attraction':'curio', 'monument/monument':'monument', 'castle':'chateau'};
+const DEC_R = 50, DEC_N = 3, DEC_ZONE = 1500;
+const decCat = p => DEC_K[p.class + '/' + p.subclass] || DEC_K[p.class];
+let decT = 0;
+function decScan(){
+  if (!LMAP || !mePos) return;
+  const before = (S.decA || []).length;
+  S.decA = (S.decA || []).filter(a => distM(mePos[0], mePos[1], a.lat, a.lng) < 5000);   // loin de toi (autre ville) : remplacés
+  if (S.decA.length >= DEC_N || LMAP.getZoom() < 13){ if (S.decA.length !== before){ save(); drawPins(); } return; }
+  const have = new Set([...S.decA, ...(S.decF || [])].map(x => x.id)), byCat = {};
+  const take = (f, cat) => { const p = f.properties, nm = p['name:fr'] || p.name; if (!cat || !nm || f.geometry.type !== 'Point') return;
+    const [lng, lat] = f.geometry.coordinates, id = nm + '|' + lat.toFixed(4) + '|' + lng.toFixed(4); if (have.has(id)) return;
+    if (distM(mePos[0], mePos[1], lat, lng) > DEC_ZONE) return;
+    have.add(id); (byCat[cat] = byCat[cat] || []).push({id, name: nm, c: cat, lat: +lat.toFixed(6), lng: +lng.toFixed(6)}); };
+  try { LMAP.querySourceFeatures('omt', {sourceLayer: 'poi'}).forEach(f => take(f, decCat(f.properties)));
+        LMAP.querySourceFeatures('omt', {sourceLayer: 'mountain_peak'}).forEach(f => take(f, 'sommet')); } catch(e){ return; }
+  const cats = Object.keys(byCat); let n = 0;   // une catégorie au hasard, puis un lieu au hasard : les statues (très nombreuses) n'écrasent pas le reste
+  while (S.decA.length < DEC_N && cats.length){ const ci = Math.floor(Math.random() * cats.length), arr = byCat[cats[ci]];
+    S.decA.push(arr.splice(Math.floor(Math.random() * arr.length), 1)[0]); n++; if (!arr.length) cats.splice(ci, 1); }
+  if (n || S.decA.length !== before){ save(); drawPins(); if (route() === 'map' && n) render(); }
+}
+function decCheck(acc){
+  if (!mePos || (acc ?? 999) > 80) return;
+  const hit = (S.decA || []).find(a => distM(mePos[0], mePos[1], a.lat, a.lng) <= DEC_R); if (!hit) return;
+  const before = snapshot(), C = DEC_C[hit.c] || DEC_C.curio;
+  S.decA = S.decA.filter(a => a !== hit);
+  S.decF = (S.decF || []).concat({...hit, stat: C.stat, xp: RULES.decouverte, d: today()});
+  try { play('quete'); } catch(e){}
+  commit(); feedback(before); setTimeout(() => decFiche(hit.id, true), 200); setTimeout(decScan, 1500);
+}
+const decIco = (f, k = 3) => pix((PT[(DEC_C[f.c] || DEC_C.curio).ico] || PT.autre).g, k);
+function decFiche(id, neu){
+  const f = (S.decF || []).find(x => x.id === id); if (!f) return; const C = DEC_C[f.c] || DEC_C.curio, st = STATS.find(x => x.k === f.stat);
+  document.querySelector('.modal')?.remove(); const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="win dlg ph-dlg"><div class="muted small" style="color:var(--accent)">${neu ? 'DÉCOUVERTE !' : 'Carnet d\'exploration'}</div><div class="ttl">${esc(f.name)}</div>
+    <div class="ph-wrap">${f.photo ? `<img class="ph-big" src="${f.photo}" alt="">` : `<div class="ph-big dec-none">${decIco(f, 6)}</div>`}</div>
+    <div class="muted small">${C.n} · découvert le ${f.d.split('-').reverse().join('/')}</div><div>${C.txt}</div>
+    <div class="small" style="color:var(--accent)">+${f.xp || RULES.decouverte} XP ${st ? st.name : ''}</div>
+    <div class="pbtns"><button class="btn pri full" data-c="ph">${f.photo ? 'Changer la photo' : 'Prendre une photo'}</button><button class="btn full" data-c="x">Fermer</button></div></div>`;
+  m.addEventListener('click', ev => { ev.stopPropagation(); const c = ev.target.closest('[data-c]')?.dataset.c;
+    if (c === 'x' || ev.target === m) m.remove(); else if (c === 'ph'){ m.remove(); photoCam(f.id); } });
+  document.body.appendChild(m);
+}
+function drawDec(){
+  (S.decA || []).forEach(a => {
+    const d = document.createElement('div'); d.className = 'dec-q'; d.textContent = '?';
+    d.addEventListener('click', e => { e.stopPropagation();
+      toast(mePos ? `Lieu mystère à ${Math.round(distM(mePos[0], mePos[1], a.lat, a.lng))} m · approche-toi à moins de ${DEC_R} m` : 'Lieu mystère · touche « Moi » pour le découvrir', '', 3000); });
+    pinMarkers.push(new maplibregl.Marker({element: d, anchor: 'center'}).setLngLat([a.lng, a.lat]).addTo(LMAP));
+  });
+  (S.decF || []).forEach(f => {
+    const d = document.createElement('div'); d.className = 'pin-box';
+    d.innerHTML = `<div class="pin dec"><span class="pin-name">${esc(f.name)}</span><div class="pin-ico">${decIco(f, 2.4)}</div></div>`;
+    const media = f.photo ? `<img class="ph-pop" src="${f.photo}" alt="Photo" data-act="photoView" data-id="${esc(f.id)}">` : `<div class="ph-none">${decIco(f, 3)}</div>`;
+    const pop = new maplibregl.Popup({offset: 50, anchor: 'bottom', className: 'pop-wrap', maxWidth: '200px', closeButton: false}).setHTML(`<div class="pop pop2">
+      <div class="pop-hd"><b>${esc(f.name)}</b><span class="pt">${(DEC_C[f.c] || DEC_C.curio).n}</span></div>
+      <div class="ph-wrap">${media}
+        <button class="ph-ic sm ph-close" data-pop="x" aria-label="Fermer">${ICO(ICO_X)}</button>
+        <button class="ph-ic sm ph-more" data-pop="more" aria-label="Options">${ICO(ICO_DOTS)}</button>
+        <div class="ph-menu" hidden><button data-act="decFiche" data-id="${esc(f.id)}">Voir la fiche</button><button data-act="photoCam" data-id="${esc(f.id)}">${f.photo ? 'Changer la photo' : 'Prendre une photo'}</button></div>
+      </div></div>`);
+    pop.on('open', () => LMAP.easeTo({center: [f.lng, f.lat], offset: [0, Math.max(0, Math.round(mapDiv.clientHeight / 2 - 62))], duration: 250}));
+    pinMarkers.push(new maplibregl.Marker({element: d, anchor: 'bottom'}).setLngLat([f.lng, f.lat]).setPopup(pop).addTo(LMAP));
+  });
+}
+const photoOwner = id => (S.pins || []).find(x => x.id === id) || (S.decF || []).find(x => x.id === id);
 const closePops = () => pinMarkers.forEach(m => m.getPopup() && m.getPopup().isOpen() && m.togglePopup());
 function ensureMap(){
   if (LMAP || typeof maplibregl === 'undefined') return LMAP;
@@ -1469,6 +1580,7 @@ function ensureMap(){
   LMAP.on('zoom', pinScale); pinScale();
   fogInit(); fogCv = document.createElement('canvas'); fogCv.className = 'fog'; LMAP.getCanvasContainer().appendChild(fogCv);
   LMAP.on('render', drawFog); LMAP.on('resize', drawFog);
+  LMAP.on('idle', () => { clearTimeout(decT); decT = setTimeout(decScan, 400); });
   LMAP.on('moveend', () => { const c = LMAP.getCenter(); S.mapView = {lat: +c.lat.toFixed(5), lng: +c.lng.toFixed(5), z: +LMAP.getZoom().toFixed(2)}; save(); });
   if (!S.mapView && (S.pins || []).length){ const b = new maplibregl.LngLatBounds(); S.pins.forEach(p => b.extend([p.lng, p.lat])); LMAP.fitBounds(b, {padding: 60, maxZoom: 16, duration: 0}); }
   return LMAP;
@@ -1486,9 +1598,10 @@ document.addEventListener('click', e => {
 }, true);
 function drawPins(){
   if (!LMAP) return; pinMarkers.forEach(m => m.remove()); pinMarkers = [];
+  const vue = S.mapVue || 'etab'; if (vue === 'decouv') drawDec();
   (S.pins || []).forEach(p => {
     if (pinMode && pinMode.id === p.id) return;   // celle qu'on déplace est dessinée au centre
-    if ((p.type === 'ville') !== !!S.mapVilles) return;   // vue « Les villes » : seulement les parchemins ; sinon seulement les établissements
+    if (vue === 'decouv' || (p.type === 'ville') !== (vue === 'villes')) return;   // chaque vue n'affiche que ses lieux
     const t = PT[p.type] || PT.autre;
     const media = p.photo ? `<img class="ph-pop" src="${p.photo}" alt="Photo" data-act="photoView" data-id="${p.id}">` : `<div class="ph-none">${pix(t.g, 3)}</div>`;
     const pop = new maplibregl.Popup({offset: 50, anchor: 'bottom', className: 'pop-wrap', maxWidth: '200px', closeButton: false}).setHTML(`<div class="pop pop2">
@@ -1518,7 +1631,8 @@ function geoStart(center){
   let first = center;
   const ok = pos => {
     const was = !!mePos; mePos = [pos.coords.latitude, pos.coords.longitude]; geoErr = ''; drawMe();
-    if ((pos.coords.accuracy || 9999) <= 300 && fogAdd(mePos[0], mePos[1]) && !first) toast('Nouvelle zone dévoilée', '', 2000);
+    if ((pos.coords.accuracy ?? 9999) <= 300 && fogAdd(mePos[0], mePos[1]) && !first) toast('Nouvelle zone dévoilée', '', 2000);
+    decCheck(pos.coords.accuracy);
     if (first && LMAP){ LMAP.jumpTo({center: [mePos[1], mePos[0]], zoom: Math.max(LMAP.getZoom(), 16)}); first = false; }
     if (!was && route() === 'map') render();
   };
@@ -1570,7 +1684,7 @@ function pixelize(src, sw, sh, out){
 let camStream = null, camLoop = 0;
 function camStop(){ cancelAnimationFrame(camLoop); if (camStream){ camStream.getTracks().forEach(t => t.stop()); camStream = null; } }
 function photoCam(pinId){
-  const p = (S.pins || []).find(x => x.id === pinId); if (!p) return;
+  const p = photoOwner(pinId); if (!p) return;
   document.querySelector('.modal')?.remove();
   const m = document.createElement('div'); m.className = 'modal';
   m.innerHTML = `<div class="win dlg cam-dlg"><div class="ttl" style="color:var(--accent)">PHOTO · ${esc(p.name)}</div>
@@ -1605,7 +1719,7 @@ function photoCam(pinId){
   } else msg.textContent = 'Caméra indisponible ici : choisis une photo existante.';
 }
 function photoView(pinId){
-  const p = (S.pins || []).find(x => x.id === pinId); if (!p || !p.photo) return;
+  const p = photoOwner(pinId); if (!p || !p.photo) return;
   document.querySelector('.modal')?.remove();
   const m = document.createElement('div'); m.className = 'modal';
   m.innerHTML = `<div class="win dlg ph-dlg"><div class="ttl" style="color:var(--accent)">${esc(p.name)}</div>
@@ -1647,7 +1761,7 @@ function pinForm(id, latlng){
       const name = m.querySelector('.pin-in').value.trim() || PT[type].name.split(' (')[0];
       S.pins = S.pins || [];
       if (p){ p.type = type; p.name = name; } else S.pins.push({id: uid(), type, name, lat: +latlng.lat.toFixed(6), lng: +latlng.lng.toFixed(6), d: today()});
-      S.mapVilles = type === 'ville';   // on montre la vue où le nouveau lieu apparaît
+      S.mapVue = type === 'ville' ? 'villes' : 'etab';   // on montre la vue où le nouveau lieu apparaît
       m.remove(); toast(p ? 'Établissement modifié' : `${name} ajouté à ta carte`); commit();
     }
   });
@@ -1665,7 +1779,10 @@ const PIN_ACTS = {
     if (LMAP) LMAP.jumpTo({center: [p.lng, p.lat], zoom: Math.max(LMAP.getZoom(), 17)}); },
   pinMe(){ if (mePos && LMAP) LMAP.easeTo({center: [mePos[1], mePos[0]]}); },
   pinCancel(){ pinMode = null; },
-  villes(){ closePops(); S.mapVilles = !S.mapVilles; },
+  vue(el){ closePops(); S.mapVue = el.dataset.v;
+    if (S.mapVue === 'decouv' && mePos && LMAP) LMAP.jumpTo({center: [mePos[1], mePos[0]], zoom: Math.max(LMAP.getZoom(), 15)}); },
+  decFiche(el){ closePops(); const id = el.dataset.id; setTimeout(() => decFiche(id), 0); },
+  decGo(el){ const f = (S.decF || []).find(x => x.id === el.dataset.id); if (f && LMAP){ S.mapVue = 'decouv'; LMAP.easeTo({center: [f.lng, f.lat], zoom: Math.max(LMAP.getZoom(), 16)}); } },
   photoCam(el){ closePops(); const id = el.dataset.id; setTimeout(() => photoCam(id), 0); },
   photoView(el){ closePops(); const id = el.dataset.id; setTimeout(() => photoView(id), 0); },
   pinOk(){ if (!pinMode || !LMAP) return; const c = LMAP.getCenter(), m = pinMode; pinMode = null;

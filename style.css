@@ -421,3 +421,14 @@ html,body,button,a,input,textarea,select,.btn,.fab,.maplibregl-ctrl button{touch
 .pin.ville .ph-menu{position:absolute;top:100%;left:50%;right:auto;bottom:auto;transform:translateX(-50%);margin-top:6px;min-width:130px;z-index:5}
 .pin.ville .ph-menu button{font-size:8px;padding:10px 12px}
 @keyframes unroll{from{clip-path:inset(0 45% 0 45%)}to{clip-path:inset(0 0 0 0)}}
+/* v2.11 : onglets de vue de la carte, lieux mystères, carnet d'exploration */
+.vue-tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0;border:2px solid #1a1222;box-shadow:0 0 0 2px #d9a35a;margin-top:4px}
+.vue-tabs button{font-family:var(--fd);font-size:8px;line-height:1.2;padding:10px 2px;background:#2a1c14;color:#c9a98a;border:0;cursor:pointer;min-width:0}
+.vue-tabs button+button{border-left:2px solid #1a1222}
+.vue-tabs button.on{background:#ffcf7a;color:#1a1222}
+.dec-q{width:30px;height:30px;display:grid;place-items:center;font-family:var(--fd);font-size:14px;color:#1a1222;background:radial-gradient(circle at 35% 30%,#fff2b0,#f2c94c 55%,#b8862e);border:2px solid #1a1222;border-radius:50%;box-shadow:0 0 0 2px #fff7d0,0 3px 0 2px rgba(0,0,0,.35);cursor:pointer;animation:decpulse 1.6s steps(4) infinite;transform-origin:center}
+@keyframes decpulse{50%{box-shadow:0 0 0 5px rgba(255,224,138,.55),0 3px 0 2px rgba(0,0,0,.35)}}
+.pin.dec .pin-ico{background:#e6f0d0;box-shadow:0 0 0 2px #3f8a4a,0 3px 0 2px rgba(0,0,0,.35)}
+.dec-th{flex:none;width:48px;height:36px;display:grid;place-items:center;background:#3a2c22;border:2px solid #1a1222;image-rendering:pixelated;image-rendering:crisp-edges;object-fit:cover;box-sizing:border-box}
+.dec-ville{font-family:'Medieval',Georgia,serif;font-size:18px;color:var(--accent);margin-top:6px;border-bottom:1px solid rgba(217,163,90,.4)}
+.dec-none{display:grid;place-items:center;background:#3a2c22}
