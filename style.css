@@ -414,3 +414,4 @@ html,body,button,a,input,textarea,select,.btn,.fab,.maplibregl-ctrl button{touch
 .ville-ban.village{font-size:13px}
 #carte.villes .pin-name{display:none}
 #carte.villes .pin{opacity:.75}
+.ville-mk{cursor:pointer;z-index:1}

@@ -1134,7 +1134,7 @@ function viewReglages(){
      Aucune pénalité. Après ${RULES.absenceRetour} jours sans rien, l'XP du jour de reprise compte double.</div></div>
    <div class="win flat col"><div class="qt">Crédits de la carte</div><div class="muted small">Données © les contributeurs d'OpenStreetMap (licence ODbL), tuiles OpenFreeMap, affichage MapLibre. Sons : Kenney (CC0).</div></div>
    <button class="btn danger" data-act="reset">Tout effacer</button>
-   <div class="muted small center">Life RPG · prototype v2.8</div>`;
+   <div class="muted small center">Life RPG · prototype v2.8.1</div>`;
 }
 
 /* ================= v2.2 : la Map, les missions, les breloques, l'or et le marché ================= */
@@ -1466,7 +1466,7 @@ function drawVilles(){
   mapDiv.classList.toggle('villes', on);
   if (!on) return;
   Object.values(S.villes || {}).forEach(v => {
-    const d = document.createElement('div'); d.className = 'ville-ban ' + v.c; d.innerHTML = `<span>${esc(v.n)}</span>`;
+    const d = document.createElement('div'); d.className = 'ville-mk'; d.innerHTML = `<div class="ville-ban ${v.c}">${esc(v.n)}</div>`;
     d.title = `Découverte le ${v.d}`; d.addEventListener('click', e => { e.stopPropagation(); toast(`${v.n} · découverte le ${v.d.split('-').reverse().join('/')}`, '', 2500); });
     villeMarkers.push(new maplibregl.Marker({element: d, anchor: 'center'}).setLngLat([v.lng, v.lat]).addTo(LMAP));
   });
