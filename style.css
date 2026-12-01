@@ -295,3 +295,31 @@ details.jpage .jtext{white-space:pre-wrap;margin-top:6px;line-height:1.4}
 .mis-in .small{color:#e8dcc8}
 .mis-in .pct{font-size:12px}
 .mis-res .mis-card{margin:0 0 4px}
+/* v2.5 : la vraie carte */
+.map-box.real{height:min(44vh,380px);background:#d8c8a0}
+#mapslot,#carte{width:100%;height:100%}
+#carte.parked{display:none}
+#carte{background:#e8dcc0;font-family:var(--fm)}
+#carte .leaflet-tile-pane{filter:sepia(.62) saturate(1.35) hue-rotate(-12deg) brightness(.97) contrast(1.06)}
+#carte.nuit .leaflet-tile-pane{filter:sepia(.5) saturate(1.1) hue-rotate(200deg) brightness(.55) contrast(1.1)}
+#carte.placing{cursor:crosshair}
+#carte .leaflet-control-attribution{font-size:9px;background:rgba(243,236,216,.75);color:#5a3418}
+#carte .leaflet-control-attribution a{color:#5a3418}
+#carte .leaflet-control-zoom a{background:#2a1c14;color:#ffcf7a;border-color:#5a3418;font-family:var(--fd);font-size:12px}
+.map-hint{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:500;background:#ffcf7a;color:#1a1222;font-family:var(--fd);font-size:8px;padding:6px 8px;border:2px solid #1a1222;pointer-events:none;white-space:nowrap}
+.map-tools{gap:8px;margin-top:10px}
+.pin{display:flex;flex-direction:column;align-items:center;width:34px;transform:translateY(0)}
+.pin-ico{width:30px;height:30px;display:flex;align-items:center;justify-content:center;background:#f3e3c0;border:2px solid #1a1222;box-shadow:0 0 0 2px #b8862e,0 3px 0 2px rgba(0,0,0,.35);border-radius:50% 50% 50% 4px;transform:rotate(-45deg)}
+.pin-ico svg{transform:rotate(45deg)}
+.pin.home .pin-ico{background:#ffe08a;box-shadow:0 0 0 2px #c8323a,0 3px 0 2px rgba(0,0,0,.35)}
+.pin-name{margin-top:4px;font-family:var(--fm);font-size:14px;line-height:1;color:#1a1222;background:rgba(243,236,216,.9);padding:1px 4px;border:1px solid #5a3418;white-space:nowrap;pointer-events:none}
+.me{filter:drop-shadow(0 0 3px #fff7d0) drop-shadow(0 2px 0 rgba(0,0,0,.4))}
+.pop-wrap .leaflet-popup-content-wrapper{background:#2a1f33;color:#fff7e6;border:2px solid #f0b46a;border-radius:4px}
+.pop-wrap .leaflet-popup-tip{background:#2a1f33}
+.pop-wrap .leaflet-popup-content{margin:10px 12px;font-family:var(--fm);font-size:17px;line-height:1.2}
+.pop-wrap .btn{text-decoration:none}
+.pin-dlg{max-height:84vh;overflow:auto}
+.ptypes{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:6px}
+.ptype{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;background:var(--track);border:2px solid var(--line);color:inherit;font-family:var(--fm);font-size:13px;line-height:1.05;cursor:pointer}
+.ptype.on{border-color:var(--accent);background:#3a2a1a}
+.pin-in{width:100%}

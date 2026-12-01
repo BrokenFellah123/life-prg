@@ -104,6 +104,7 @@ const blank = () => ({
   exams:[],         // {id,name,passed}
   pomo:{},          // ancien : date → nombre de blocs de 25 min (gardé pour l'historique)
   revb:{},          // date → nombre de blocs de révision de 1 h 30
+  pins:[], geoOn:false,   // v2.5 : établissements épinglés sur la vraie carte, suivi de position autorisé
   gold:0, bag:[], found:{}, owned:{}, mis:{}, title:'',   // v2.2 : or, sac de breloques, collection, achats, missions, titre
   outfit:{},
   theme:'pixel',
@@ -1132,7 +1133,7 @@ function viewReglages(){
      Quête du lendemain réussie : +${RULES.queteDemain} XP. Quêtes principales et secondaires : l'XP et l'attribut que tu choisis (1 à 100 XP). Récompenses : un objet de garde-robe par niveau perso, du 1 au 10.<br>
      Aucune pénalité. Après ${RULES.absenceRetour} jours sans rien, l'XP du jour de reprise compte double.</div></div>
    <button class="btn danger" data-act="reset">Tout effacer</button>
-   <div class="muted small center">Life RPG · prototype v2.4</div>`;
+   <div class="muted small center">Life RPG · prototype v2.5</div>`;
 }
 
 /* ================= v2.2 : la Map, les missions, les breloques, l'or et le marché ================= */
@@ -1274,12 +1275,18 @@ function viewMap(snap){
   const coll = `<div class="sec">Collection · ${nf}/${TRINKETS.length} breloques</div><div class="win flat"><div class="coll">${TRINKETS.map(x => S.found[x.k]
       ? `<div title="${esc(x.name)}" style="--rc:${RARE[x.r].c}">${pix(x.g, 3)}</div>` : `<div title="Inconnue">${pix(x.g, 3, true)}</div>`).join('')}</div>
     <div class="muted small">Les silhouettes sombres restent à trouver. Il paraît qu'un coffre au trésor dort quelque part…</div></div>`;
-  return `<div class="row"><div class="grow"><div class="ttl big">La map</div><div class="muted small">Touche la maison ou le village.</div></div>
+  const pins = (S.pins || []).slice().sort((a, b) => (a.type === 'maison' ? -1 : 0) - (b.type === 'maison' ? -1 : 0) || a.name.localeCompare(b.name));
+  const lieux = `<div class="sec">Tes établissements · ${pins.length}</div><div class="win flat">${pins.length ? pins.map(p => { const t = PT[p.type] || PT.autre;
+      return `<div class="row shop-row">${pix(t.g, 3)}<div class="grow col"><span class="name">${esc(p.name)}</span><span class="muted small">${esc(t.name)}</span></div>
+        ${p.type === 'maison' ? '<a class="btn sm pri cab-link" href="#cabane">Entrer</a>' : ''}<button class="btn sm" data-act="pinGo" data-id="${p.id}">Voir</button></div>`; }).join('')
+    : `<div class="muted small">Ta carte est vide : seulement les rues. Touche « + Ajouter un lieu », puis l'endroit sur la carte (ou « Ici » avec ta position). Commence par ta maison : elle mène à ta cabane.</div>`}</div>`;
+  return `<div class="row"><div class="grow"><div class="ttl big">La carte</div><div class="muted small">${pinMode ? 'Touche la carte à l\'endroit voulu' : 'Tes rues, tes lieux.'}</div></div>
       <div class="col" style="align-items:flex-end;gap:2px"><span class="ttl">${orTxt(S.gold)}</span><span class="muted small">${nBag} breloque${nBag > 1 ? 's' : ''} dans le sac</span></div></div>
-    <div class="map-box"><canvas id="mapcv" width="320" height="200"></canvas>
-      ${hot(0, 0, 100, 30, '', 'foret', 'Forêt')}${hot(84, 30, 16, 70, '', 'foret', 'Forêt')}${hot(6, 60, 24, 30, '#cabane', '', 'Ta cabane')}${hot(56, 40, 27, 38, '#marche', '', 'Le village et son marché')}
-      ${lab(5, 90, 'Maison')}${lab(60, 80, 'Village')}${lab(36, 5, 'Forêt · fermée')}</div><!--/tete-->
-    <div class="sec">Mission du jour</div>${mis}${hist}${coll}`;
+    <div class="map-box real"><div id="mapslot"></div>${pinMode ? '<div class="map-hint">Touche la carte pour poser ton établissement</div>' : ''}</div>
+    <div class="row wrap map-tools">${geoWatch != null || S.geoOn ? `<button class="btn sm" data-act="geo">◎ Me centrer</button><button class="btn sm ghost" data-act="geoOff">Couper la position</button>` : '<button class="btn sm" data-act="geo">◎ Ma position</button>'}
+      <button class="btn sm ${pinMode ? '' : 'pri'}" data-act="pinAdd">${pinMode ? 'Annuler' : '+ Ajouter un lieu'}</button>${pinMode && mePos ? '<button class="btn sm pri" data-act="pinHere">Ici</button>' : ''}</div><!--/tete-->
+    <div class="row" style="gap:8px"><a class="btn grow cab-link" href="#cabane" style="text-align:center;text-decoration:none">Ta cabane</a><a class="btn grow" href="#marche" style="text-align:center;text-decoration:none">Le marché</a></div>
+    <div class="sec">Mission du jour</div>${mis}${lieux}${hist}${coll}`;
 }
 let misBoost = true;
 const misBg = k => `<canvas class="mis-bg" width="300" height="120" data-k="${k}"></canvas>`;
@@ -1338,6 +1345,126 @@ const SHOP_ACTS = {
   wearTitle(el){ const k = el.dataset.k; if (!owned('t:' + k)) return; S.title = S.title === k ? '' : k; },
 };
 
+/* ================= v2.5 : la vraie carte (rues seules) et tes établissements ================= */
+// Fond : CARTO « voyager sans libellés » (rues, pas de commerces ni de noms), teinté parchemin par le CSS.
+// Ta position n'est demandée que si tu touches « Ma position », suivie seulement quand l'onglet Map est ouvert, et jamais envoyée ailleurs.
+const PIN_TYPES = [
+  {k:'maison', name:'Ta maison', g:['....XX....','...XrrX...','..XrrrrX..','.XrrrrrrX.','XXXXXXXXXX','.XbbbbbbX.','.XbcbXbbX.','.XbcbXbbX.','.XbbbXbbX.','.XXXXXXXX.']},
+  {k:'hopital', name:'Hospice (hôpital)', g:['XXXXXXXXXX','XwwwrrwwwX','XwwwrrwwwX','XrrrrrrrrX','XrrrrrrrrX','XwwwrrwwwX','XwwwrrwwwX','.XwwrrwwX.','..XwwwwX..','...XXXX...']},
+  {k:'pharmacie', name:'Apothicaire (pharmacie)', g:['...XXXX...','....XX....','....XX....','...XccX...','..XcccwX..','.XnnnnnnX.','.XnNnnnnX.','.XnnnnNnX.','..XnnnnX..','...XXXX...']},
+  {k:'restaurant', name:'Rôtisserie (restaurant)', g:['..........','...XXXX...','..XoOOoX..','.XoOooOoX.','.XooooooX.','XXXXXXXXXX','XwwwwwwwwX','.XwwwwwwX.','..XXXXXX..','..........']},
+  {k:'bar', name:'Taverne (bar)', g:['.XXXXXX...','.XwwwwwX..','.XgggggXX.','.XgyggXbX.','.XggggXbX.','.XgygggXX.','.XgggggX..','.XGGGGGX..','.XXXXXXX..','..........']},
+  {k:'cafe', name:'Herboristerie (café, thé)', g:['..k.k.....','...k.k....','..k.k.....','XXXXXXXX..','XwwwwwwXX.','XwBBBBwXwX','XwwwwwwXX.','.XwwwwX...','XXXXXXXXX.','..........']},
+  {k:'boulangerie', name:'Fournil (boulangerie)', g:['..........','...XXXX...','..XoyoyX..','.XooyoyoX.','XoOoOoOooX','XOOOOOOOOX','.XXXXXXXX.','..........','..........','..........']},
+  {k:'marche', name:'Échoppe (magasin, courses)', g:['XXXXXXXXXX','XrwrwrwrwX','XXXXXXXXXX','.XbbbbbbX.','.XbccbbbX.','.XbccbXbX.','.XbbbbXbX.','.XbbbbXbX.','.XXXXXXXX.','..........']},
+  {k:'sport', name:'Arène (salle de sport)', g:['..........','XX......XX','XkX....XkX','XkXXXXXXkX','XkKKKKKKkX','XkXXXXXXkX','XkX....XkX','XX......XX','..........','..........']},
+  {k:'cinema', name:'Théâtre (cinéma, spectacle)', g:['.XXXXXXXX.','XwwwwwwwwX','XwXXwwXXwX','XwwwwwwwwX','XwwwwwwwwX','XwXwwwwXwX','.XwXXXXwX.','..XwwwwX..','...XXXX...','..........']},
+  {k:'ecole', name:'Académie (école, fac)', g:['..........','XXXX..XXXX','XwwwXXwwwX','XwkwwwwkwX','XwwwwwwwwX','XwkwwwwkwX','XwwwXXwwwX','XXXXbbXXXX','....XX....','..........']},
+  {k:'biblio', name:'Bibliothèque', g:['..........','.XXXXXXX..','.XrrrrrrX.','.XXXXXXXX.','XcccccccX.','XXXXXXXXX.','.XnnnnnnnX','.XXXXXXXXX','XvvvvvvvX.','XXXXXXXXX.']},
+  {k:'travail', name:'Scriptorium (travail)', g:['.......XX.','......XwX.','.....XwX..','....XwX...','...XwX....','..XXX.....','.XXXXX....','XKKKKKX...','XKKKKKX...','XXXXXXX...']},
+  {k:'banque', name:'Trésorerie (banque)', g:['..........','...XXXX...','..XggggX..','..XGGGGX..','.XXggggXX.','XggXGGXggX','XGGXggXGGX','XggXGGXggX','XGGXXXXGGX','XXXX..XXXX']},
+  {k:'culte', name:'Chapelle (lieu de culte)', g:['....XX....','...XXXX...','....XX....','...XssX...','..XssssX..','.XssssssX.','XXssXXssXX','.XssXXssX.','.XssXXssX.','.XXXXXXXX.']},
+  {k:'parc', name:'Jardin (parc, nature)', g:['...XXXX...','..XnnnnX..','.XnNnnnnX.','XnnnnnNnnX','XnNnnnnnnX','.XnnnNnnX.','..XXbbXX..','....bb....','...XbbX...','..nnnnnn..']},
+  {k:'eau', name:'Bains (piscine, plage)', g:['..........','..........','.cc...cc..','cCCc.cCCc.','C..cCc..cC','..........','.cc...cc..','cCCc.cCCc.','C..cCc..cC','..........']},
+  {k:'transport', name:'Relais (gare, transport)', g:['..XXXXXX..','.XbXbbXbX.','XbbXbbXbbX','XXXbXXbXXX','XbbXXXXbbX','XbbXXXXbbX','XXXbXXbXXX','XbbXbbXbbX','.XbXbbXbX.','..XXXXXX..']},
+  {k:'auberge', name:'Auberge (hôtel)', g:['..........','X.........','X.........','XwwXXXXXXX','XwwXrRrRrX','XXXXXXXXXX','XbbbbbbbbX','XX......XX','..........','..........']},
+  {k:'ami', name:'Allié (chez un ami)', g:['X.........','XXXXXXX...','XvvvvvvX..','XvgvvgvX..','XvvvvvvX..','XvvggvvX..','XXXXXXXX..','X.........','X.........','X.........']},
+  {k:'soin', name:'Barbier (coiffeur, soins)', g:['XX....XX..','XwX..XwX..','.XwXXwX...','..XwwX....','..XwwX....','.XKXXKX...','XKX..XKX..','XKX..XKX..','.XX...XX..','..........']},
+  {k:'autre', name:'Autre lieu', g:['.X........','.XrrrrX...','.XrrrrrX..','.XrrrrX...','.X........','.X........','.X........','.X........','XXX.......','..........']},
+];
+const PT = Object.fromEntries(PIN_TYPES.map(t => [t.k, t]));
+const TILE = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png';
+let LMAP = null, mapDiv = null, pinLayer = null, meMarker = null, geoWatch = null, mePos = null, pinMode = false, pinEditId = null;
+const pinIcon = p => L.divIcon({className:'', iconSize:[34, 34], iconAnchor:[17, 34], popupAnchor:[0, -32],
+  html:`<div class="pin ${p.type === 'maison' ? 'home' : ''}"><div class="pin-ico">${pix((PT[p.type] || PT.autre).g, 2.4)}</div><span class="pin-name">${esc(p.name)}</span></div>`});
+function ensureMap(){
+  if (LMAP || typeof L === 'undefined') return LMAP;
+  mapDiv = document.createElement('div'); mapDiv.id = 'carte';
+  document.body.appendChild(mapDiv);
+  const v = S.mapView || {};
+  LMAP = L.map(mapDiv, {zoomControl:false, attributionControl:true, worldCopyJump:true}).setView([v.lat ?? 46.6, v.lng ?? 2.4], v.z ?? 5);
+  L.tileLayer(TILE, {subdomains:'abcd', maxZoom:19, detectRetina:false, attribution:'© OpenStreetMap · © CARTO'}).addTo(LMAP);
+  L.control.zoom({position:'topright'}).addTo(LMAP);
+  LMAP.attributionControl.setPrefix(false);
+  pinLayer = L.layerGroup().addTo(LMAP);
+  LMAP.on('moveend', () => { const c = LMAP.getCenter(); S.mapView = {lat: +c.lat.toFixed(5), lng: +c.lng.toFixed(5), z: LMAP.getZoom()}; save(); });
+  LMAP.on('click', e => { if (!pinMode) return; pinMode = false; mapDiv.classList.remove('placing'); pinForm(null, e.latlng); });
+  if (!S.mapView && (S.pins || []).length) LMAP.fitBounds(L.latLngBounds(S.pins.map(p => [p.lat, p.lng])).pad(.3), {maxZoom:16});
+  return LMAP;
+}
+function drawPins(){
+  if (!pinLayer) return; pinLayer.clearLayers();
+  (S.pins || []).forEach(p => {
+    const t = PT[p.type] || PT.autre;
+    L.marker([p.lat, p.lng], {icon: pinIcon(p), keyboard:false}).addTo(pinLayer).bindPopup(`<div class="pop"><div class="row" style="gap:8px">${pix(t.g, 3)}<div class="col"><b>${esc(p.name)}</b><span class="small">${esc(t.name)}</span></div></div>
+      <div class="row wrap" style="gap:6px;margin-top:8px">${p.type === 'maison' ? '<a class="btn sm pri cab-link" href="#cabane">Entrer dans la cabane</a>' : ''}
+      <button class="btn sm" data-act="pinEdit" data-id="${p.id}">Modifier</button><button class="btn sm danger" data-act="pinDel" data-id="${p.id}">Supprimer</button></div></div>`, {closeButton:true, className:'pop-wrap'});
+  });
+}
+function drawMe(){
+  if (!LMAP) return;
+  if (!mePos){ if (meMarker){ meMarker.remove(); meMarker = null; } return; }
+  const html = `<div class="me">${avatarSVG(stageOf(snapshot().lv.for.lvl), 26)}</div>`;
+  if (!meMarker) meMarker = L.marker(mePos, {icon: L.divIcon({className:'', html, iconSize:[26, 29], iconAnchor:[13, 29]}), interactive:false, zIndexOffset:1000}).addTo(LMAP);
+  else meMarker.setLatLng(mePos);
+}
+function geoStart(center){
+  if (!navigator.geolocation || geoWatch != null) return;
+  let first = center;
+  geoWatch = navigator.geolocation.watchPosition(pos => {
+    mePos = [pos.coords.latitude, pos.coords.longitude]; drawMe();
+    if (first && LMAP){ LMAP.setView(mePos, Math.max(LMAP.getZoom(), 16)); first = false; }
+  }, err => { geoStop(); if (err.code === 1){ S.geoOn = false; save(); toast('Position refusée : tu peux l\'autoriser dans les réglages du téléphone', '', 3500); } else toast('Position introuvable pour l\'instant'); },
+  {enableHighAccuracy:true, maximumAge:15000, timeout:20000});
+}
+function geoStop(){ if (geoWatch != null){ navigator.geolocation.clearWatch(geoWatch); geoWatch = null; } }
+// Attache la carte (créée une seule fois) à sa place dans l'onglet Map ; ailleurs, elle est rangée et la position n'est plus suivie
+function mountMap(r){
+  if (r !== 'map'){ geoStop(); mePos = null; if (meMarker){ meMarker.remove(); meMarker = null; } if (mapDiv) mapDiv.classList.add('parked'); return; }
+  const slot = document.getElementById('mapslot'); if (!slot || !ensureMap()) return;
+  mapDiv.classList.remove('parked'); slot.appendChild(mapDiv);
+  mapDiv.classList.toggle('nuit', skyMood() === 'nuit'); mapDiv.classList.toggle('placing', pinMode);
+  setTimeout(() => LMAP.invalidateSize(), 0);
+  drawPins(); drawMe();
+  if (S.geoOn) geoStart(false);
+}
+// Fenêtre d'ajout / modification d'un établissement : type (icônes) + nom libre
+function pinForm(id, latlng){
+  const p = id ? S.pins.find(x => x.id === id) : null; let type = p ? p.type : (S.pins || []).some(x => x.type === 'maison') ? 'autre' : 'maison';
+  document.querySelector('.modal')?.remove();
+  const m = document.createElement('div'); m.className = 'modal';
+  const grid = () => PIN_TYPES.map(t => `<button class="ptype ${t.k === type ? 'on' : ''}" data-k="${t.k}" title="${esc(t.name)}">${pix(t.g, 2.4)}<span>${esc(t.name.split(' (')[0])}</span></button>`).join('');
+  m.innerHTML = `<div class="win dlg pin-dlg"><div class="ttl" style="color:var(--accent)">${p ? 'MODIFIER' : 'NOUVEL ÉTABLISSEMENT'}</div>
+    <div class="small muted">Type</div><div class="ptypes">${grid()}</div>
+    <div class="small muted" id="ptname">${esc(PT[type].name)}</div>
+    <input class="pin-in" maxlength="40" placeholder="Nom, ex. Hôpital de la ville" value="${esc(p ? p.name : '')}">
+    <div class="row"><button class="btn no grow">Annuler</button><button class="btn pri grow ok">Enregistrer</button></div></div>`;
+  m.addEventListener('click', ev => {
+    ev.stopPropagation();
+    const b = ev.target.closest('.ptype');
+    if (b){ type = b.dataset.k; m.querySelectorAll('.ptype').forEach(x => x.classList.toggle('on', x === b)); m.querySelector('#ptname').textContent = PT[type].name; return; }
+    if (ev.target.closest('.no') || ev.target === m){ m.remove(); return; }
+    if (ev.target.closest('.ok')){
+      const name = m.querySelector('.pin-in').value.trim() || PT[type].name.split(' (')[0];
+      S.pins = S.pins || [];
+      if (p){ p.type = type; p.name = name; } else S.pins.push({id: uid(), type, name, lat: +latlng.lat.toFixed(6), lng: +latlng.lng.toFixed(6), d: today()});
+      m.remove(); toast(p ? 'Établissement modifié' : `${name} ajouté à ta carte`); commit();
+    }
+  });
+  document.body.appendChild(m); setTimeout(() => { const i = m.querySelector('.pin-in'); if (!p) i.focus(); }, 50);
+}
+const PIN_ACTS = {
+  geo(){ if (!navigator.geolocation) return toast('Position non disponible sur cet appareil');
+    S.geoOn = true; if (geoWatch != null && mePos){ LMAP.setView(mePos, Math.max(LMAP.getZoom(), 16)); return; } geoStart(true); toast('Recherche de ta position…'); },
+  geoOff(){ S.geoOn = false; geoStop(); mePos = null; drawMe(); toast('Position coupée'); },
+  pinAdd(){ pinMode = !pinMode; },
+  pinHere(){ if (!mePos) return toast('Active d\'abord « Ma position »'); pinMode = false; setTimeout(() => pinForm(null, {lat: mePos[0], lng: mePos[1]}), 0); },
+  pinEdit(el){ LMAP && LMAP.closePopup(); const id = el.dataset.id; setTimeout(() => pinForm(id), 0); },
+  pinDel(el){ const p = (S.pins || []).find(x => x.id === el.dataset.id); if (!p) return;
+    if (!sure(el, `Retirer « ${p.name} » de ta carte ?`, 'Oui, retirer')) return; LMAP && LMAP.closePopup(); S.pins = S.pins.filter(x => x !== p); },
+  pinGo(el){ const p = (S.pins || []).find(x => x.id === el.dataset.id); if (!p || !LMAP) return; LMAP.setView([p.lat, p.lng], Math.max(LMAP.getZoom(), 16)); },
+};
+
 /* ================= Rendu et routage ================= */
 const VIEWS = {jour:viewJour, fiche:viewFiche, force:viewForce, savoir:viewSavoir, sagesse:viewSagesse, strategie:viewStrategie, vitalite:viewVitalite, reglages:viewReglages, cabane:viewCabane, map:viewMap, marche:viewMarche};
 const TABS = [['jour','Quêtes'],['map','Map'],['fiche','Fiche']];
@@ -1369,7 +1496,8 @@ function render(){
   const parent = {force:'fiche', savoir:'fiche', sagesse:'fiche', strategie:'fiche', vitalite:'fiche', reglages:'fiche', cabane:'fiche', marche:'map'}[r] || r;
   const misNew = Object.values(S.mis || {}).some(M => M.res && !M.res.seen);
   if (r === 'map') for (const d in S.mis || {}) if (S.mis[d].res) S.mis[d].res.seen = true;
-  if (r === 'map'){ save(); const cv = document.getElementById('mapcv'), mood = skyMood(); if (cv && typeof mapScene === 'function') mapScene(cv, mood);
+  mountMap(r);
+  if (r === 'map'){ save(); const mood = skyMood();
     document.querySelectorAll('canvas.mis-bg').forEach(c => missionScene(c, c.dataset.k, mood, today())); }
   document.getElementById('tabs').innerHTML = TABS.map(([k,l]) => `<a href="#${k}" class="${k===parent?'on':''}">${k===parent?HAND:''}${l}${k === 'map' && misNew && r !== 'map' ? '<b class="mdot"></b>' : ''}</a>`).join('');
   if (render.keepScroll) scroller().scrollTop = y; render.keepScroll = false;
@@ -1399,7 +1527,7 @@ function feedback(before){
 document.addEventListener('click', e => {
   if (e.target.closest('nav.tabs a')) play('onglet');
   else if (e.target.closest('a.stat-link')) play('attribut');
-  else if (e.target.closest('a.cab-hit') || e.target.closest('a.map-hot[href="#cabane"]')) play('cabane');
+  else if (e.target.closest('a.cab-hit') || e.target.closest('a.cab-link')) play('cabane');
 }, true);
 let toastT;
 function toast(msg, cls='', ms=2200){
@@ -1547,7 +1675,7 @@ const ACTS = {
   },
   reset(el){ if (sure(el, 'Tout effacer ? Toutes tes données partent, sans retour. Exporte une sauvegarde avant si tu veux la garder.', 'Oui, tout effacer')) { S = blank(); lastLevels = null; } },
 };
-Object.assign(ACTS, SHOP_ACTS);
+Object.assign(ACTS, SHOP_ACTS, PIN_ACTS);
 /* Fenêtre de confirmation (style de l'appli) : Oui en rouge, Non en vert */
 function sure(el, msg, yes = 'Oui, supprimer'){
   if (el && el._ok) { el._ok = false; return true; }   // deuxième passage, après « Oui »
