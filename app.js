@@ -1136,7 +1136,7 @@ function viewReglages(){
      Aucune pénalité. Après ${RULES.absenceRetour} jours sans rien, l'XP du jour de reprise compte double.</div></div>
    <div class="win flat col"><div class="qt">Crédits de la carte</div><div class="muted small">Données © les contributeurs d'OpenStreetMap (licence ODbL), tuiles OpenFreeMap, affichage MapLibre. Sons : Kenney (CC0).</div></div>
    <button class="btn danger" data-act="reset">Tout effacer</button>
-   <div class="muted small center">Life RPG · prototype v2.11.1</div>`;
+   <div class="muted small center">Life RPG · prototype v2.11.2</div>`;
 }
 
 /* ================= v2.2 : la Map, les missions, les breloques, l'or et le marché ================= */
@@ -1525,9 +1525,15 @@ function decScan(){
   const cats = Object.keys(byCat); let n = 0;   // une catégorie au hasard, puis un lieu au hasard : les statues (très nombreuses) n'écrasent pas le reste
   while (S.decA.length < DEC_N && cats.length){ const ci = Math.floor(Math.random() * cats.length), arr = byCat[cats[ci]];
     S.decA.push(arr.splice(Math.floor(Math.random() * arr.length), 1)[0]); n++; if (!arr.length) cats.splice(ci, 1); }
-  if (n || S.decA.length !== before){ save(); drawPins(); if (route() === 'map' && n) render(); }
+  if (n || S.decA.length !== before){ save(); drawPins(); if (route() === 'map' && n) render(); if (n && (S.mapVue || 'etab') === 'decouv') setTimeout(decFit, 50); }
   let loaded = true; try { loaded = LMAP.isSourceLoaded('omt'); } catch(e){}
   decSet(S.decA.length ? 'ok' : loaded ? 'vide' : '');   // tuiles encore en route : pas de verdict trop tôt
+}
+// Cadre la carte sur toi et tes lieux mystères, pour que les « ? » soient tous visibles
+function decFit(){
+  if (!LMAP || !mePos || !(S.decA || []).length) return;
+  const b = new maplibregl.LngLatBounds([mePos[1], mePos[0]], [mePos[1], mePos[0]]); S.decA.forEach(a => b.extend([a.lng, a.lat]));
+  LMAP.fitBounds(b, {padding: {top: 40, bottom: 75, left: 40, right: 55}, maxZoom: 16, duration: 400});
 }
 function decCheck(acc){
   if (!mePos || (acc ?? 999) > 80) return;
@@ -1792,7 +1798,7 @@ const PIN_ACTS = {
   pinCancel(){ pinMode = null; },
   vue(el){ closePops(); S.mapVue = el.dataset.v;
     if (S.mapVue !== 'decouv' || !LMAP) return;
-    if (mePos) LMAP.jumpTo({center: [mePos[1], mePos[0]], zoom: Math.max(LMAP.getZoom(), 15)});
+    if (mePos && (S.decA || []).length) setTimeout(decFit, 50); else if (mePos) LMAP.jumpTo({center: [mePos[1], mePos[0]], zoom: Math.max(LMAP.getZoom(), 15)});
     else if (navigator.geolocation){ S.geoOn = true; geoStart(true); toast('Recherche de ta position…'); } },
   decFiche(el){ closePops(); const id = el.dataset.id; setTimeout(() => decFiche(id), 0); },
   decGo(el){ const f = (S.decF || []).find(x => x.id === el.dataset.id); if (f && LMAP){ S.mapVue = 'decouv'; LMAP.easeTo({center: [f.lng, f.lat], zoom: Math.max(LMAP.getZoom(), 16)}); } },
