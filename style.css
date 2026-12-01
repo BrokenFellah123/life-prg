@@ -356,3 +356,11 @@ html,body,button,a,input,textarea,select,.btn,.fab,.maplibregl-ctrl button{touch
 .pb.danger{border-color:#ff6b5a;color:#ff8a7a;background:transparent}
 #carte .pop-wrap a.pb{color:#1a1222;text-decoration:none}
 .pb{padding:6px 5px;white-space:nowrap}
+/* v2.6 : photos pixelisées */
+.cam-dlg,.ph-dlg{max-width:420px}
+.cam-view{position:relative;width:100%;aspect-ratio:4/3;background:#120c18;border:3px solid #1a1222;box-shadow:0 0 0 2px #d9a35a}
+.cam-view canvas{width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+.cam-view video{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.cam-msg{position:absolute;inset:auto 8px 8px 8px;text-align:center;color:#fff7e6;text-shadow:0 2px 0 #120c18}
+.ph-thumb{display:block;flex:none;width:64px;height:48px;image-rendering:pixelated;image-rendering:crisp-edges;border:2px solid #d9a35a;cursor:pointer}
+.ph-big{width:100%;aspect-ratio:4/3;image-rendering:pixelated;image-rendering:crisp-edges;border:3px solid #1a1222;box-shadow:0 0 0 2px #d9a35a}

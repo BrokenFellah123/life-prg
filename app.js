@@ -1134,7 +1134,7 @@ function viewReglages(){
      Aucune pénalité. Après ${RULES.absenceRetour} jours sans rien, l'XP du jour de reprise compte double.</div></div>
    <div class="win flat col"><div class="qt">Crédits de la carte</div><div class="muted small">Données © les contributeurs d'OpenStreetMap (licence ODbL), tuiles OpenFreeMap, affichage MapLibre. Sons : Kenney (CC0).</div></div>
    <button class="btn danger" data-act="reset">Tout effacer</button>
-   <div class="muted small center">Life RPG · prototype v2.5.9</div>`;
+   <div class="muted small center">Life RPG · prototype v2.6</div>`;
 }
 
 /* ================= v2.2 : la Map, les missions, les breloques, l'or et le marché ================= */
@@ -1419,9 +1419,10 @@ function drawPins(){
   (S.pins || []).forEach(p => {
     if (pinMode && pinMode.id === p.id) return;   // celle qu'on déplace est dessinée au centre
     const t = PT[p.type] || PT.autre;
-    const pop = new maplibregl.Popup({offset: 50, anchor: 'bottom', className: 'pop-wrap', maxWidth: '280px'}).setHTML(`<div class="pop"><div class="row" style="gap:6px">${pix(t.g, 2)}<div class="col"><b>${esc(p.name)}</b><span class="pt">${esc(t.name.split(' (')[0])}</span></div></div>
+    const pop = new maplibregl.Popup({offset: 50, anchor: 'bottom', className: 'pop-wrap', maxWidth: '280px'}).setHTML(`<div class="pop"><div class="row" style="gap:6px">${pix(t.g, 2)}<div class="col grow"><b>${esc(p.name)}</b><span class="pt">${esc(t.name.split(' (')[0])}</span></div>
+      ${p.photo ? `<img class="ph-thumb" src="${p.photo}" alt="Photo" data-act="photoView" data-id="${p.id}">` : ''}</div>
       <div class="row" style="gap:4px;margin-top:6px;flex-wrap:nowrap">${p.type === 'maison' ? '<a class="pb pri cab-link" href="#cabane">Entrer</a>' : ''}
-      <button class="pb" data-act="pinEdit" data-id="${p.id}">Modifier</button><button class="pb" data-act="pinMove" data-id="${p.id}">Déplacer</button><button class="pb danger" data-act="pinDel" data-id="${p.id}" aria-label="Supprimer" title="Supprimer">X</button></div></div>`);
+      <button class="pb" data-act="pinEdit" data-id="${p.id}">Modifier</button><button class="pb" data-act="pinMove" data-id="${p.id}">Déplacer</button><button class="pb" data-act="photoCam" data-id="${p.id}">Photo</button><button class="pb danger" data-act="pinDel" data-id="${p.id}" aria-label="Supprimer" title="Supprimer">X</button></div></div>`);
     pop.on('open', () => LMAP.easeTo({center: [p.lng, p.lat], offset: [0, Math.round(mapDiv.clientHeight * .25)], duration: 250}));   // la bulle tient au-dessus de l'épingle
     pinMarkers.push(new maplibregl.Marker({element: pinEl(p), anchor: 'top', offset: [0, -36]})   // la pointe de l'épingle est sur le lieu exact
       .setLngLat([p.lng, p.lat]).setPopup(pop).addTo(LMAP));
@@ -1463,6 +1464,75 @@ function mountMap(r){
   drawPins(); drawMe();
   if (S.geoOn) geoStart(false);
 }
+/* ---- v2.6 : photo pixelisée d'un établissement ----
+   La caméra est lue dans une toute petite image (96 × 72), réduite à 64 couleurs avec une trame à l'ancienne :
+   l'aperçu est déjà en pixels, et seule cette petite image est gardée (quelques Ko, dans la sauvegarde). */
+const PH_W = 96, PH_H = 72;
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+function pixelize(src, sw, sh, out){
+  const ctx = out.getContext('2d', {willReadFrequently: true});
+  const k = Math.max(PH_W / sw, PH_H / sh), w = sw * k, h = sh * k;   // recadrage au centre, comme « cover »
+  ctx.imageSmoothingEnabled = true; ctx.drawImage(src, (PH_W - w) / 2, (PH_H - h) / 2, w, h);
+  const im = ctx.getImageData(0, 0, PH_W, PH_H), d = im.data;
+  for (let y = 0; y < PH_H; y++) for (let x = 0; x < PH_W; x++){
+    const i = (y * PH_W + x) * 4, t = (BAYER[(y % 4) * 4 + (x % 4)] / 16 - .5) * 64;
+    for (let c = 0; c < 3; c++){ const v = Math.min(255, Math.max(0, d[i + c] * 1.06 + 4 + t)); d[i + c] = Math.round(v / 85) * 85; }
+    d[i] = Math.min(255, d[i] + 8); d[i + 3] = 255;   // pointe de chaleur (parchemin)
+  }
+  ctx.putImageData(im, 0, 0);
+}
+let camStream = null, camLoop = 0;
+function camStop(){ cancelAnimationFrame(camLoop); if (camStream){ camStream.getTracks().forEach(t => t.stop()); camStream = null; } }
+function photoCam(pinId){
+  const p = (S.pins || []).find(x => x.id === pinId); if (!p) return;
+  document.querySelector('.modal')?.remove();
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="win dlg cam-dlg"><div class="ttl" style="color:var(--accent)">PHOTO · ${esc(p.name)}</div>
+    <div class="cam-view"><canvas width="${PH_W}" height="${PH_H}"></canvas><video playsinline muted autoplay></video><div class="cam-msg small"></div></div>
+    <div class="row wrap" style="gap:8px"><button class="btn grow no" data-c="x">Annuler</button><button class="btn grow pri" data-c="shot" disabled>Prendre</button></div>
+    <label class="btn sm ghost" style="text-align:center">Choisir une photo existante<input type="file" accept="image/*" hidden></label></div>`;
+  document.body.appendChild(m);
+  const cv = m.querySelector('canvas'), video = m.querySelector('video'), msg = m.querySelector('.cam-msg'), shot = m.querySelector('[data-c=shot]');
+  let frozen = false;
+  const close = () => { camStop(); m.remove(); };
+  const keep = () => { p.photo = cv.toDataURL('image/png'); close(); toast('Photo enregistrée'); commit(); };
+  const setFrozen = f => { frozen = f; shot.textContent = f ? 'Garder' : 'Prendre'; shot.dataset.c = f ? 'keep' : 'shot';
+    let again = m.querySelector('[data-c=again]'); if (f && !again){ again = document.createElement('button'); again.className = 'btn grow'; again.dataset.c = 'again'; again.textContent = 'Reprendre'; shot.before(again); } else if (!f && again) again.remove(); };
+  const loop = () => { if (!frozen && video.readyState >= 2) pixelize(video, video.videoWidth, video.videoHeight, cv); camLoop = requestAnimationFrame(loop); };
+  m.addEventListener('click', ev => {
+    ev.stopPropagation(); const c = ev.target.closest('[data-c]')?.dataset.c;
+    if (c === 'x' || ev.target === m) close();
+    else if (c === 'shot'){ setFrozen(true); play('quete'); }
+    else if (c === 'again'){ setFrozen(false); if (!camStream) m.querySelector('input[type=file]').click(); }
+    else if (c === 'keep') keep();
+  });
+  m.querySelector('input[type=file]').addEventListener('change', ev => {
+    const f = ev.target.files[0]; if (!f) return; const img = new Image();
+    img.onload = () => { pixelize(img, img.naturalWidth, img.naturalHeight, cv); URL.revokeObjectURL(img.src); shot.disabled = false; setFrozen(true); msg.textContent = ''; };
+    img.src = URL.createObjectURL(f);
+  });
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
+    msg.textContent = 'Ouverture de la caméra…';
+    navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: 'environment'}, width: {ideal: 640}, height: {ideal: 480}}, audio: false})
+      .then(st => { if (!document.contains(m)){ st.getTracks().forEach(t => t.stop()); return; } camStream = st; video.srcObject = st; video.play().catch(() => {}); shot.disabled = false; msg.textContent = ''; loop(); })
+      .catch(() => { msg.innerHTML = 'Caméra non autorisée.<br>Touche « Choisir une photo existante », ou autorise la caméra : Safari › aA › Réglages du site web › Caméra.'; });
+  } else msg.textContent = 'Caméra indisponible ici : choisis une photo existante.';
+}
+function photoView(pinId){
+  const p = (S.pins || []).find(x => x.id === pinId); if (!p || !p.photo) return;
+  document.querySelector('.modal')?.remove();
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="win dlg ph-dlg"><div class="ttl" style="color:var(--accent)">${esc(p.name)}</div><img class="ph-big" src="${p.photo}" alt="">
+    <div class="row" style="gap:8px"><button class="btn grow" data-c="x">Fermer</button><button class="btn grow" data-c="retake">Reprendre</button><button class="btn danger" data-c="del">X</button></div></div>`;
+  m.addEventListener('click', ev => {
+    ev.stopPropagation(); const c = ev.target.closest('[data-c]')?.dataset.c;
+    if (c === 'x' || ev.target === m) m.remove();
+    else if (c === 'retake'){ m.remove(); photoCam(p.id); }
+    else if (c === 'del'){ if (ev.target.closest('[data-c]').dataset.sure){ delete p.photo; m.remove(); toast('Photo supprimée'); commit(); }
+      else { const b = ev.target.closest('[data-c]'); b.dataset.sure = '1'; b.textContent = 'Supprimer ?'; } }
+  });
+  document.body.appendChild(m);
+}
 // Fenêtre d'ajout / modification d'un établissement : type (icônes) + nom libre
 function pinForm(id, latlng){
   const p = id ? S.pins.find(x => x.id === id) : null; let type = p ? p.type : (S.pins || []).some(x => x.type === 'maison') ? 'logis' : 'maison';
@@ -1501,6 +1571,8 @@ const PIN_ACTS = {
     if (LMAP) LMAP.jumpTo({center: [p.lng, p.lat], zoom: Math.max(LMAP.getZoom(), 17)}); },
   pinMe(){ if (mePos && LMAP) LMAP.easeTo({center: [mePos[1], mePos[0]]}); },
   pinCancel(){ pinMode = null; },
+  photoCam(el){ closePops(); const id = el.dataset.id; setTimeout(() => photoCam(id), 0); },
+  photoView(el){ closePops(); const id = el.dataset.id; setTimeout(() => photoView(id), 0); },
   pinOk(){ if (!pinMode || !LMAP) return; const c = LMAP.getCenter(), m = pinMode; pinMode = null;
     if (m.id){ const p = S.pins.find(x => x.id === m.id); if (p){ p.lat = +c.lat.toFixed(6); p.lng = +c.lng.toFixed(6); toast(`${p.name} déplacé`); } }
     else setTimeout(() => pinForm(null, {lat: c.lat, lng: c.lng}), 0); },
