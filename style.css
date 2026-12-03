@@ -447,3 +447,8 @@ html,body,button,a,input,textarea,select,.btn,.fab,.maplibregl-ctrl button{touch
 .add-ch svg{width:40px;height:auto}
 .scroll-p{font-family:'Medieval',Georgia,serif;font-size:11px;line-height:1;color:#7a4a24;text-align:center}
 .pin-dlg .pays-in{margin-top:-4px}
+/* v2.13 : missions de la semaine et du mois */
+.mis-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:12px 2px 6px}
+.mis-h .ttl{color:var(--accent);white-space:nowrap}
+.mis-h .small{text-align:right}
+.mis-card .mis-in .btn{flex:none}

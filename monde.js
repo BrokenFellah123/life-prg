@@ -518,6 +518,208 @@ const MIS_SCENES = {
     for (let i = 0; i < 6; i++) L(1 - i * .7, -3 + i * .5, 1.5, 1.5, i < 4 ? g1 : g2);          // queue touffue
   },
 };
+/* ---- v2.13 : scènes des missions de la vraie vie ---- */
+// Maison à colombages (villes, marché) : mur éclairé à gauche, poutres, toit pentu, fenêtres à volets (allumées la nuit)
+function fHouse(ctx, x, base, w, h, wall, roof, N, r, night){
+  const wd = mix(wall, '#3a2a30', .22), tim = '#4a2c1a', rh = Math.round(w * .55);
+  for (let y = base - h; y < base; y++){ fRow(ctx, x, x + Math.round(w * .3), y, N(mix(wall, '#ffffff', .1))); fRow(ctx, x + Math.round(w * .3) + 1, x + w - 1, y, N(wall)); }
+  px(ctx, x + w - 3, base - h, 3, h, N(wd));
+  const fl = Math.round(h / 2); px(ctx, x, base - h, w, 2, N(tim)); px(ctx, x, base - fl, w, 2, N(tim)); px(ctx, x, base - h, 2, h, N(tim)); px(ctx, x + w - 2, base - h, 2, h, N(tim));
+  for (let i = 0; i < fl - 2; i++){ px(ctx, x + 2 + Math.round(i * (w * .22) / fl), base - h + 2 + i, 2, 1, N(tim)); px(ctx, x + w - 4 - Math.round(i * (w * .22) / fl), base - h + 2 + i, 2, 1, N(tim)); }
+  for (let i = 0; i <= rh; i++){ const ww = Math.round((w / 2 + 3) * (1 - i / rh)), cx = x + w / 2, y = base - h - i;
+    fRow(ctx, Math.round(cx - ww), Math.round(cx) - 1, y, N(i === 0 ? mix(roof, '#000000', .35) : (i % 3 ? roof : mix(roof, '#000000', .18)))); fRow(ctx, Math.round(cx), Math.round(cx + ww), y, N(mix(roof, '#000000', i === 0 ? .45 : .28))); }
+  const win = (wx, wy) => { px(ctx, wx - 2, wy, 2, 8, N('#3f7a4a')); px(ctx, wx + 6, wy, 2, 8, N('#3f7a4a')); px(ctx, wx, wy, 6, 8, night ? '#ffd27a' : N('#33476e')); px(ctx, wx + 2, wy, 1, 8, N(tim)); if (!night) px(ctx, wx + 1, wy + 1, 1, 2, N('#a8c8f0')); px(ctx, wx - 1, wy + 8, 8, 1, N('#e8dcc8')); };
+  for (let wx = x + 6; wx + 8 < x + w - 2; wx += 14) win(wx, base - h + 5);
+  const dx = x + Math.round(w / 2) - 4 + (r() < .5 ? -6 : 6); px(ctx, dx, base - 14, 9, 14, N('#5a3418')); px(ctx, dx, base - 14, 9, 1, N('#2e1a0c')); px(ctx, dx + 6, base - 7, 1, 1, N('#d9a35a'));
+  if (r() < .6) win(dx + (dx > x + w / 2 ? -14 : 14), base - fl + 4);
+}
+function fCobbles(ctx, y0, W, H, N, r, c = '#8a8078'){
+  for (let y = y0; y < H; y++) px(ctx, 0, y, W, 1, N(mix(c, '#3a3430', (y - y0) / (H - y0) * .5)));
+  for (let y = y0 + 1, k = 0; y < H; y += 3 + Math.floor((y - y0) / 12), k++) for (let x = (k % 2) * 4; x < W; x += 8 + Math.floor((y - y0) / 8)){ px(ctx, x, y, 5 + Math.floor((y - y0) / 10), 1, N(mix(c, '#ffffff', .2))); px(ctx, x - 1, y + 1, 1, 1, N(mix(c, '#000000', .35))); }
+}
+function fLamp(ctx, x, base, N, night){
+  px(ctx, x, base - 30, 2, 30, N('#2a2430')); px(ctx, x - 2, base - 2, 6, 2, N('#2a2430')); px(ctx, x - 3, base - 38, 8, 8, N('#2a2430')); px(ctx, x - 2, base - 37, 6, 6, night ? '#ffd27a' : N('#c8d4e0'));
+  if (night){ ctx.fillStyle = 'rgba(255,200,110,.16)'; ctx.beginPath(); ctx.arc(x + 1, base - 34, 20, 0, 7); ctx.fill(); }
+}
+// Fond de pièce en planches (intérieur, taverne, écritoire)
+function fPlanks(ctx, W, y1, c, r, N){
+  for (let x = 0; x < W; x += 14){ for (let y = 0; y < y1; y++) px(ctx, x, y, 14, 1, N(mix(c, '#2e1a0c', .1 + .1 * Math.sin(y / 9 + x)))); px(ctx, x, 0, 1, y1, N(mix(c, '#1a0e06', .5))); px(ctx, x + 1, 0, 1, y1, N(mix(c, '#ffffff', .1))); }
+  for (let i = 0; i < W / 4; i++) px(ctx, Math.floor(r() * W), Math.floor(r() * y1), 1, 4 + Math.floor(r() * 10), N(mix(c, '#2e1a0c', .3)));
+}
+function fWindow(ctx, x, y, w, h, mood, r){
+  px(ctx, x - 3, y - 3, w + 6, h + 6, '#3a2210'); const sc = document.createElement('canvas'); sc.width = w; sc.height = h; const s = sc.getContext('2d');
+  fSky(s, w, h, mood, r, c => c, true); if (mood !== 'nuit'){ for (let yy = h - 8; yy < h; yy++) px(s, 0, yy, w, 1, mix('#7cc060', '#4f9a40', (yy - h + 8) / 8)); fPine(s, Math.round(w * .3), h - 4, 10, '#2f6b3a', c => c); }
+  ctx.drawImage(sc, x, y); px(ctx, x + w / 2 - 1, y, 3, h, '#5a3418'); px(ctx, x, y + h / 2 - 1, w, 3, '#5a3418'); px(ctx, x - 5, y + h + 3, w + 10, 3, '#6e4220');
+}
+function fCandle(ctx, x, base, N, glow = true){
+  px(ctx, x - 4, base - 2, 9, 2, N('#8a8a96')); px(ctx, x - 1, base - 12, 3, 10, '#f3ecd8'); px(ctx, x - 1, base - 12, 1, 10, '#ffffff'); px(ctx, x, base - 14, 1, 2, '#2a1f1a');
+  px(ctx, x, base - 18, 1, 4, '#ffd23f'); px(ctx, x - 1, base - 16, 3, 2, '#ff8a3a'); px(ctx, x, base - 19, 1, 1, '#fff2b0');
+  if (glow){ ctx.fillStyle = 'rgba(255,190,90,.14)'; ctx.beginPath(); ctx.arc(x, base - 16, 26, 0, 7); ctx.fill(); }
+}
+function fMug(ctx, x, base, N){ px(ctx, x, base - 8, 6, 8, N('#a8743e')); px(ctx, x, base - 8, 6, 1, N('#c8945a')); px(ctx, x + 6, base - 6, 2, 4, N('#7a4a24')); px(ctx, x, base - 10, 6, 2, N('#fff7e6')); px(ctx, x + 1, base - 5, 4, 1, N('#7a4a24')); }
+function fBarrel(ctx, x, base, w, h, N){
+  for (let y = 0; y < h; y++){ const k = Math.sin(Math.PI * (y + .5) / h), ww = Math.round(w / 2 * (.82 + .18 * k)); fRow(ctx, x - ww, x - 1, base - h + y, N('#9a6234')); fRow(ctx, x, x + ww, base - h + y, N('#6e4220')); px(ctx, x - ww + 2, base - h + y, 1, 1, N('#b8804a')); }
+  [3, Math.round(h / 2), h - 4].forEach(y => fRow(ctx, x - w / 2, x + w / 2, base - h + y, N('#3a3a40')));
+}
+function fBooks(ctx, x, base, n, r, N){ const C = ['#8a2228','#2f5a8a','#3f7a4a','#7a5a2a','#5a3a7a','#b8823a'];
+  for (let i = 0, xx = x; i < n; i++){ const w = 3 + Math.floor(r() * 3), h = 12 + Math.floor(r() * 6), c = C[Math.floor(r() * C.length)]; px(ctx, xx, base - h, w, h, N(c)); px(ctx, xx, base - h, 1, h, N(mix(c, '#ffffff', .25))); px(ctx, xx, base - h + 3, w, 1, N('#e0b84a')); xx += w + 1; } }
+Object.assign(MIS_SCENES, {
+  ville(ctx, W, H, mood, r, N){
+    const night = mood === 'nuit'; fSky(ctx, W, 60, mood, r, N); fRidge(ctx, W, 60, 14, 26, r, '#7a88b0', '#a0acd0', N, true);
+    // clocher au fond
+    const tx = 40 + Math.floor(r() * 220); px(ctx, tx, 22, 14, 50, N('#c8bca8')); px(ctx, tx + 9, 22, 5, 50, N('#9a8e7a')); for (let i = 0; i < 16; i++) fRow(ctx, tx - 1 + Math.round(i * .45), tx + 14 - Math.round(i * .45), 21 - i, N(i < 2 ? '#3a5a4a' : '#4f7a5a')); disc(ctx, tx + 7, 32, 3, N('#fff7e6')); px(ctx, tx + 7, 30, 1, 3, N('#2a1f1a'));
+    const C = [['#f0dcb0','#a8462e'],['#e8c8a0','#8a3a2a'],['#f4ead8','#7a4a3a'],['#e0b888','#a85a2e'],['#f0e0c8','#6a3a3a']];
+    for (let x = -10, i = 0; x < W; i++){ const w = 34 + Math.floor(r() * 18), h = 34 + Math.floor(r() * 20), c = C[Math.floor(r() * C.length)]; fHouse(ctx, x, 84, w, h, c[0], c[1], N, r, night); x += w + 1; }
+    fCobbles(ctx, 84, W, H, N, r);
+    // fontaine
+    const fx = 70 + Math.floor(r() * 160); px(ctx, fx - 18, 98, 36, 8, N('#9a9288')); px(ctx, fx - 18, 98, 36, 2, N('#c0b8b0')); px(ctx, fx - 16, 96, 32, 2, N('#5fa8d8'));
+    px(ctx, fx - 2, 80, 4, 18, N('#b0a89c')); px(ctx, fx - 6, 78, 12, 3, N('#c0b8b0')); for (let i = 0; i < 6; i++){ px(ctx, fx - 6 - i, 81 + i * 2, 1, 2, N('#a8dcff')); px(ctx, fx + 5 + i, 81 + i * 2, 1, 2, N('#a8dcff')); }
+    fLamp(ctx, fx < 150 ? 250 : 40, 104, N, night);
+    for (let i = 0; i < 3; i++){ const x = 20 + Math.floor(r() * 260), y = 30 + Math.floor(r() * 10); px(ctx, x, y, 3, 1, N('#2a1f1a')); px(ctx, x - 2, y - 1, 2, 1, N('#2a1f1a')); px(ctx, x + 3, y - 1, 2, 1, N('#2a1f1a')); }   // oiseaux
+  },
+  interieur(ctx, W, H, mood, r, N){
+    const fy = 78; fPlanks(ctx, W, fy, '#a8703e', r, c => c);
+    px(ctx, 0, 0, W, 6, '#4a2c16'); px(ctx, 0, 6, W, 2, '#2e1a0c');
+    for (let y = fy; y < H; y++) px(ctx, 0, y, W, 1, mix('#b07a44', '#6e4220', (y - fy) / (H - fy))); for (let y = fy + 6; y < H; y += 8) px(ctx, 0, y, W, 1, '#5a3418');
+    px(ctx, 0, fy - 3, W, 3, '#3a2210');
+    fWindow(ctx, 126, 16, 48, 36, mood, r);
+    // âtre et marmite à gauche
+    px(ctx, 14, 22, 70, fy - 22, '#8a8278'); for (let y = 24; y < fy; y += 6) for (let x = 14 + (y / 6 % 2) * 6; x < 84; x += 12) px(ctx, x, y, 11, 5, '#a8a090');
+    px(ctx, 28, 44, 42, fy - 44, '#1a1018'); px(ctx, 10, 40, 78, 5, '#5a3418'); px(ctx, 10, 40, 78, 1, '#8a5630');
+    drawFire(ctx, 49, fy - 1, 0); px(ctx, 38, 52, 22, 12, '#2a2a30'); px(ctx, 38, 52, 22, 2, '#4a4a52'); px(ctx, 48, 46, 2, 6, '#3a3a40');
+    for (let i = 0; i < 3; i++) px(ctx, 42 + i * 6, 44 - i * 3, 2, 3, 'rgba(240,240,250,.5)');
+    // étagère, livres et pot à droite
+    px(ctx, 212, 30, 74, 3, '#5a3418'); px(ctx, 212, 52, 74, 3, '#5a3418'); fBooks(ctx, 216, 30, 8, r, c => c); fBooks(ctx, 250, 52, 6, r, c => c);
+    px(ctx, 218, 44, 10, 8, '#c8945a'); px(ctx, 216, 42, 14, 2, '#a8743e'); px(ctx, 222, 36, 2, 6, '#4f9a40'); px(ctx, 219, 37, 3, 2, '#6fc050'); px(ctx, 224, 35, 3, 2, '#6fc050');
+    // table au premier plan
+    px(ctx, 96, 92, 120, 6, '#7a4a24'); px(ctx, 96, 92, 120, 1, '#a8703e'); px(ctx, 104, 98, 5, 22, '#4a2c16'); px(ctx, 203, 98, 5, 22, '#4a2c16');
+    px(ctx, 120, 86, 22, 6, '#f3ecd8'); px(ctx, 122, 84, 18, 2, '#d8cfc0'); px(ctx, 126, 82, 10, 3, '#c8823a');   // bol
+    px(ctx, 156, 84, 18, 8, '#c8945a'); px(ctx, 156, 84, 18, 2, '#e0b070'); for (let i = 0; i < 3; i++) px(ctx, 159 + i * 5, 85, 2, 1, '#8a5a2a');   // pain
+    fCandle(ctx, 194, 92, c => c, mood === 'nuit' || mood === 'crep');
+    if (mood === 'nuit'){ ctx.fillStyle = 'rgba(255,190,90,.08)'; ctx.fillRect(0, 0, W, H); }
+  },
+  taverne(ctx, W, H, mood, r, N){
+    const fy = 84; for (let y = 0; y < 40; y++) px(ctx, 0, y, W, 1, mix('#5a3418', '#3a2210', y / 40));
+    for (let y = 40; y < fy; y += 7) for (let x = (y / 7 % 2) * 7; x < W; x += 14){ px(ctx, x, y, 13, 6, mix('#7a6e64', '#5a5048', r())); px(ctx, x, y, 13, 1, '#9a8e82'); }
+    for (let x = 30; x < W; x += 80){ px(ctx, x, 0, 6, fy, '#3a2210'); px(ctx, x, 0, 1, fy, '#6e4220'); }
+    px(ctx, 0, 8, W, 5, '#2e1a0c');
+    // étagère de chopes et bouteilles
+    px(ctx, 150, 30, 140, 3, '#6e4220'); for (let x = 156; x < 284; x += 12){ if (r() < .5) fMug(ctx, x, 30, c => c); else { const c = ['#3f7a4a','#8a2228','#5a3a7a'][Math.floor(r() * 3)]; px(ctx, x + 1, 20, 4, 10, c); px(ctx, x + 2, 16, 2, 4, c); px(ctx, x + 1, 22, 1, 6, mix(c, '#ffffff', .3)); } }
+    // cheminée à gauche
+    px(ctx, 8, 28, 64, fy - 28, '#6a625a'); px(ctx, 20, 48, 40, fy - 48, '#140a10'); px(ctx, 4, 24, 72, 5, '#4a2c16');
+    drawFire(ctx, 40, fy - 2, 1); drawFire(ctx, 32, fy - 2, 0);
+    ctx.fillStyle = 'rgba(255,150,60,.16)'; ctx.beginPath(); ctx.arc(40, 70, 46, 0, 7); ctx.fill();
+    // lanternes suspendues
+    [110, 230].forEach(x => { px(ctx, x, 13, 1, 10, '#2a2430'); px(ctx, x - 3, 23, 7, 8, '#2a2430'); px(ctx, x - 2, 24, 5, 6, '#ffd27a'); ctx.fillStyle = 'rgba(255,200,110,.14)'; ctx.beginPath(); ctx.arc(x, 28, 22, 0, 7); ctx.fill(); });
+    // tonneaux
+    fBarrel(ctx, 100, fy, 20, 26, c => c); fBarrel(ctx, 124, fy, 20, 26, c => c); fBarrel(ctx, 112, fy - 26, 20, 22, c => c);
+    // comptoir
+    px(ctx, 140, 60, W - 140, 4, '#9a6234'); px(ctx, 140, 60, W - 140, 1, '#c8945a'); px(ctx, 142, 64, W - 142, fy - 64, '#6e4220'); for (let x = 150; x < W; x += 16) px(ctx, x, 66, 1, fy - 66, '#4a2c16');
+    fMug(ctx, 190, 60, c => c); fMug(ctx, 204, 60, c => c);
+    for (let y = fy; y < H; y++) px(ctx, 0, y, W, 1, mix('#7a4a24', '#3a2210', (y - fy) / (H - fy))); for (let y = fy + 7; y < H; y += 9) px(ctx, 0, y, W, 1, '#2e1a0c');
+    // table au premier plan : deux chopes, un jeu de cartes
+    px(ctx, 50, 100, 150, 6, '#8a5630'); px(ctx, 50, 100, 150, 1, '#b8804a'); px(ctx, 60, 106, 6, 14, '#4a2c16'); px(ctx, 184, 106, 6, 14, '#4a2c16');
+    fMug(ctx, 80, 100, c => c); fMug(ctx, 164, 100, c => c);
+    for (let i = 0; i < 3; i++){ px(ctx, 112 + i * 9, 95 - (i % 2), 8, 5, '#fff7e6'); px(ctx, 114 + i * 9, 96 - (i % 2), 2, 2, i % 2 ? '#1a1222' : '#c8323a'); }
+  },
+  arene(ctx, W, H, mood, r, N){
+    fSky(ctx, W, 56, mood, r, N); fRidge(ctx, W, 56, 18, 22, r, '#7a88b0', '#9eaacc', N, true);
+    for (let x = 0; x < W; x += 7){ const h = 26 + (x / 7 % 2) * 2; px(ctx, x, 62 - h, 6, h, N('#8a5630')); px(ctx, x, 62 - h, 2, h, N('#a8703e')); fRow(ctx, x + 1, x + 4, 61 - h, N('#6e4220')); }   // palissade
+    px(ctx, 0, 44, W, 2, N('#4a2c16'));
+    for (let y = 62; y < H; y++) px(ctx, 0, y, W, 1, N(mix('#d8b878', '#a88850', (y - 62) / (H - 62))));
+    for (let i = 0; i < 200; i++) px(ctx, Math.floor(r() * W), 62 + Math.floor(r() * 58), 1, 1, N(r() < .5 ? '#c0a060' : '#ecd49a'));
+    // bannières
+    [[40, '#c8323a'], [258, '#2f5a8a']].forEach(([x, c]) => { px(ctx, x, 6, 2, 52, N('#4a2c16')); for (let y = 0; y < 22; y++) px(ctx, x + 2, 8 + y, 14 - (y > 16 ? (y - 16) * 2 : 0), 1, N(y % 8 < 1 ? mix(c, '#ffffff', .3) : c)); px(ctx, x + 6, 14, 4, 4, N('#ffd23f')); });
+    // mannequin d'entraînement
+    const mx = 150; px(ctx, mx - 1, 58, 3, 48, N('#5a3418')); px(ctx, mx - 16, 70, 34, 3, N('#6e4220'));
+    for (let y = 0; y < 22; y++){ const w = 9 - Math.abs(y - 11) / 3; fRow(ctx, Math.round(mx - w), Math.round(mx + w), 66 + y, N(y % 4 ? '#d8b860' : '#b89840')); }
+    disc(ctx, mx, 58, 7, N('#d8b860')); px(ctx, mx - 3, 56, 2, 2, N('#3a2210')); px(ctx, mx + 2, 56, 2, 2, N('#3a2210')); disc(ctx, mx, 76, 4, N('#c8323a')); disc(ctx, mx, 76, 2, N('#fff7e6'));
+    // râtelier d'armes
+    px(ctx, 210, 70, 50, 3, N('#5a3418')); px(ctx, 210, 96, 50, 3, N('#5a3418')); px(ctx, 212, 66, 3, 36, N('#4a2c16')); px(ctx, 255, 66, 3, 36, N('#4a2c16'));
+    for (let i = 0; i < 4; i++){ const x = 220 + i * 9; px(ctx, x, 54, 2, 44, N('#8a5630')); px(ctx, x - 1, 54, 4, 6, N(i % 2 ? '#c8ccd4' : '#9aa0ae')); }
+    // poids de pierre et corde à sauter
+    [[60, 104], [84, 108]].forEach(([x, y]) => { disc(ctx, x, y, 7, N('#7a7268')); disc(ctx, x - 2, y - 2, 3, N('#a8a090')); px(ctx, x - 3, y - 9, 6, 2, N('#3a3430')); });
+    for (let t = 0; t <= 1; t += .02) px(ctx, Math.round(100 + 40 * t), Math.round(112 - 10 * Math.sin(t * Math.PI)), 1, 1, N('#c8323a'));
+  },
+  nuit(ctx, W, H, mood, r, N){
+    fSky(ctx, W, 74, 'nuit', r, N); const M = tintOf('nuit');
+    ctx.fillStyle = 'rgba(180,170,255,.06)'; for (let i = 0; i < 3; i++){ ctx.fillRect(0, 20 + i * 6, W, 3); }   // voie lactée
+    fRidge(ctx, W, 74, 40, 20, r, '#3a3a6a', '#5a5a8a', c => c, false);
+    const hill = x => 74 - 6 * Math.sin(x / 40 + 1) - 3 * Math.sin(x / 13);
+    for (let x = 0; x < W; x++){ const y = Math.round(hill(x)); for (let yy = y; yy < H; yy++) px(ctx, x, yy, 1, 1, M(mix('#4f8a3a', '#1a3a20', Math.min(1, (yy - y) / 40)))); }
+    for (let x = 4; x < W; x += 16 + Math.floor(r() * 10)) fPine(ctx, x, Math.round(hill(x)) + 2, 10 + Math.floor(r() * 8), '#1f4a32', M);
+    // chemin et banc
+    for (let i = 0; i < 18; i++){ const t = i / 17, x = Math.round(150 + 80 * Math.sin(t * 2.4) * (1 - t * .3)), y = Math.round(H - 2 - 40 * t); px(ctx, x - 6 + Math.round(t * 4), y, 12 - Math.round(t * 8), 2, M('#a89070')); }
+    px(ctx, 60, 96, 34, 3, M('#8a5630')); px(ctx, 60, 90, 34, 2, M('#8a5630')); px(ctx, 62, 99, 2, 8, M('#5a3418')); px(ctx, 90, 99, 2, 8, M('#5a3418'));
+    fLamp(ctx, 238, 104, c => c, true);
+    for (let i = 0; i < 14; i++){ const x = Math.floor(r() * W), y = 70 + Math.floor(r() * 46); px(ctx, x, y, 1, 1, '#e8ff9a'); if (r() < .4){ ctx.fillStyle = 'rgba(232,255,154,.25)'; ctx.fillRect(x - 1, y - 1, 3, 3); } }   // lucioles
+    // hibou sur une branche
+    px(ctx, 270, 46, 30, 3, M('#4a2c16')); px(ctx, 278, 34, 9, 12, M('#7a6a5a')); px(ctx, 279, 35, 3, 3, '#ffd23f'); px(ctx, 283, 35, 3, 3, '#ffd23f'); px(ctx, 280, 36, 1, 1, '#1a1222'); px(ctx, 284, 36, 1, 1, '#1a1222'); px(ctx, 282, 39, 1, 2, M('#d8a040'));
+  },
+  marche(ctx, W, H, mood, r, N){
+    const night = mood === 'nuit'; fSky(ctx, W, 50, mood, r, N);
+    for (let x = -6; x < W; ){ const w = 30 + Math.floor(r() * 14); fHouse(ctx, x, 70, w, 30 + Math.floor(r() * 10), ['#f0dcb0','#e8c8a0','#f4ead8'][Math.floor(r() * 3)], ['#a8462e','#8a3a2a','#7a4a3a'][Math.floor(r() * 3)], N, r, night); x += w + 2; }
+    fCobbles(ctx, 70, W, H, N, r, '#9a9088');
+    const ST = [['#c8323a','#fff7e6'],['#2f5a8a','#fff7e6'],['#3f7a4a','#ffd23f']], GOODS = [['#d83a3a','#ff6a5a'],['#ff9f43','#ffc070'],['#5fa040','#8ad060'],['#ffd23f','#fff0a0'],['#8a4ac8','#b08ae0']];
+    for (let s = 0; s < 3; s++){ const x = 14 + s * 98, [c1, c2] = ST[(s + Math.floor(r() * 3)) % 3];
+      px(ctx, x, 68, 3, 40, N('#5a3418')); px(ctx, x + 78, 68, 3, 40, N('#5a3418'));
+      for (let i = 0; i < 82; i++) for (let y = 0; y < 12; y++) px(ctx, x - 1 + i, 60 + y + Math.round(i % 14 > 10 ? 1 : 0), 1, 1, N(Math.floor(i / 7) % 2 ? c1 : c2));
+      for (let i = 0; i < 82; i += 7) disc(ctx, x + 2 + i, 73, 3, N(Math.floor(i / 7) % 2 ? c1 : c2));
+      px(ctx, x - 2, 92, 86, 4, N('#8a5630')); px(ctx, x - 2, 92, 86, 1, N('#b8804a')); px(ctx, x, 96, 82, 12, N('#6e4220'));
+      for (let b = 0; b < 4; b++){ const bx = x + 2 + b * 20, [g1, g2] = GOODS[Math.floor(r() * GOODS.length)]; px(ctx, bx, 84, 18, 8, N('#a8743e')); px(ctx, bx, 84, 18, 1, N('#c8945a'));
+        for (let k = 0; k < 6; k++){ const gx = bx + 3 + (k % 3) * 5, gy = 82 - Math.floor(k / 3) * 3; disc(ctx, gx, gy, 2, N(g1)); px(ctx, gx - 1, gy - 1, 1, 1, N(g2)); } } }
+    for (let i = 0; i < 3; i++) fBarrel(ctx, 30 + i * 110 + Math.floor(r() * 30), 118, 14, 16, N);
+  },
+  foret(ctx, W, H, mood, r, N){
+    fSky(ctx, W, 40, mood, r, N);
+    for (let x = -4; x < W; x += 5 + Math.floor(r() * 4)) fPine(ctx, x, 70, 30 + Math.floor(r() * 14), '#1f4a32', N);
+    for (let y = 66; y < H; y++) px(ctx, 0, y, W, 1, N(mix('#3f6a2e', '#1f3a1a', (y - 66) / (H - 66))));
+    // chemin qui s'enfonce
+    for (let y = 70; y < H; y++){ const k = (y - 70) / (H - 70), cx = 150 + 20 * Math.sin(k * 3), w = 6 + k * 46; fRow(ctx, Math.round(cx - w), Math.round(cx + w), y, N(mix('#8a7050', '#6a5038', r() * .4))); }
+    // grands troncs
+    [[22, 14], [92, 10], [226, 12], [284, 16]].forEach(([x, w]) => { for (let y = 0; y < 112; y++){ fRow(ctx, x - w / 2, x - 1, y, N('#5a3a22')); fRow(ctx, x, x + w / 2, y, N('#3a2412')); if (y % 7 === 0) px(ctx, x - w / 2 + 2 + (y % 3), y, 2, 3, N('#7a5232')); }
+      px(ctx, x - w / 2 - 4, 108, w + 8, 4, N('#3a2412')); });
+    for (let i = 0; i < 6; i++){ const cx = Math.floor(r() * W); disc(ctx, cx, Math.floor(r() * 14), 18 + Math.floor(r() * 10), N(i % 2 ? '#1f5a2a' : '#2a6a32')); }   // feuillage haut
+    if (mood !== 'nuit'){ ctx.fillStyle = 'rgba(255,250,200,.12)'; for (let i = 0; i < 3; i++){ ctx.beginPath(); const x = 110 + i * 40; ctx.moveTo(x, 0); ctx.lineTo(x + 10, 0); ctx.lineTo(x + 40, 120); ctx.lineTo(x + 24, 120); ctx.fill(); } }
+    // fougères et champignons
+    for (let i = 0; i < 16; i++){ const x = Math.floor(r() * W), y = 80 + Math.floor(r() * 36); if (Math.abs(x - 150) < 30) continue; for (let j = 0; j < 5; j++) px(ctx, x + j * 2 - 4, y - 4 + Math.abs(j - 2), 2, 4, N(j % 2 ? '#3f8a3a' : '#5fae4a')); }
+    for (let i = 0; i < 5; i++){ const x = 40 + Math.floor(r() * 220), y = 96 + Math.floor(r() * 18); px(ctx, x, y - 4, 2, 4, N('#f3ecd8')); fRow(ctx, x - 3, x + 4, y - 5, N('#c8323a')); fRow(ctx, x - 2, x + 3, y - 6, N('#c8323a')); px(ctx, x - 1, y - 6, 1, 1, N('#ffffff')); px(ctx, x + 2, y - 5, 1, 1, N('#ffffff')); }
+    // écureuil
+    const ex = 232, ey = 60; px(ctx, ex, ey, 5, 6, N('#c8682a')); px(ctx, ex + 3, ey - 3, 4, 4, N('#c8682a')); px(ctx, ex + 5, ey - 2, 1, 1, N('#1a1222')); px(ctx, ex - 4, ey - 6, 4, 10, N('#d8783a')); px(ctx, ex - 4, ey - 6, 2, 3, N('#e8a060'));
+  },
+  ecrit(ctx, W, H, mood, r, N){
+    fPlanks(ctx, W, 70, '#7a4a24', r, c => c); fWindow(ctx, 22, 12, 40, 32, mood, r);
+    px(ctx, 200, 18, 90, 3, '#4a2c16'); fBooks(ctx, 204, 18, 12, r, c => c);
+    // carte accrochée
+    px(ctx, 90, 10, 50, 36, '#e8d8b0'); px(ctx, 90, 10, 50, 1, '#fff2d0'); for (let i = 0; i < 40; i++) px(ctx, 94 + Math.floor(r() * 42), 14 + Math.floor(r() * 28), 2, 1, ['#6a9a4a','#5a8ac8','#a8743e'][i % 3]); px(ctx, 120, 26, 3, 3, '#c8323a'); px(ctx, 114, 8, 2, 3, '#8a8a96');
+    // bureau
+    for (let y = 70; y < H; y++) px(ctx, 0, y, W, 1, mix('#9a6234', '#5a3418', (y - 70) / (H - 70))); px(ctx, 0, 70, W, 2, '#c8945a');
+    for (let i = 0; i < 30; i++) px(ctx, Math.floor(r() * W), 74 + Math.floor(r() * 44), 10 + Math.floor(r() * 30), 1, '#7a4a24');
+    // parchemin déroulé, lignes d'écriture
+    const px0 = 96, pw = 110; px(ctx, px0, 78, pw, 36, '#f3e4c0'); px(ctx, px0, 78, pw, 1, '#fff6dc'); px(ctx, px0 - 4, 76, 6, 40, '#d8c090'); px(ctx, px0 + pw - 2, 76, 6, 40, '#d8c090'); px(ctx, px0 - 4, 76, 2, 40, '#a88850');
+    for (let y = 84, k = 0; y < 110; y += 4, k++){ let x = px0 + 6; const end = px0 + pw - 8 - (k === 5 ? 50 : Math.floor(r() * 14)); while (x < end){ const l = 3 + Math.floor(r() * 9); px(ctx, x, y, Math.min(l, end - x), 1, '#3a2a40'); x += l + 2; } }
+    px(ctx, px0 + 70, 104, 9, 9, '#a8232a'); disc(ctx, px0 + 74, 108, 4, '#c8323a'); px(ctx, px0 + 73, 106, 2, 2, '#e85a62');   // sceau
+    // encrier et plume
+    px(ctx, 226, 92, 14, 12, '#1a1a2a'); px(ctx, 228, 90, 10, 2, '#3a3a52'); px(ctx, 227, 93, 2, 8, '#4a4a6a');
+    for (let i = 0; i < 26; i++){ const x = 234 + i, y = 92 - i * 1.4; px(ctx, x, Math.round(y), 1, 1, '#4a3a2a'); if (i > 6){ px(ctx, x - 2, Math.round(y) - 1, 2, 1, '#fff7e6'); px(ctx, x + 1, Math.round(y) + 1, 2, 1, '#d8d0c0'); } }
+    fCandle(ctx, 60, 100, c => c, true);
+    fBooks(ctx, 266, 108, 3, r, c => c);
+    if (mood === 'nuit'){ ctx.fillStyle = 'rgba(255,190,90,.08)'; ctx.fillRect(0, 0, W, H); }
+  },
+  route(ctx, W, H, mood, r, N){
+    fSky(ctx, W, 56, mood, r, N); fRidge(ctx, W, 56, 12, 30, r, '#7080a8', '#98a6c8', N, true);
+    const hz = 56; for (let y = hz; y < H; y++) px(ctx, 0, y, W, 1, N(mix('#8ac060', '#4f8a38', (y - hz) / (H - hz))));
+    for (let y = hz + 4; y < H; y += 6) for (let x = 0; x < W; x += 2) if (r() < .25) px(ctx, x, y, 2, 1, N(y % 12 < 6 ? '#d8c060' : '#6aa848'));   // champs
+    // route en perspective
+    for (let y = hz; y < H; y++){ const k = (y - hz) / (H - hz), cx = 160 + 30 * Math.sin(k * 2.2 + .5) * k, w = 2 + k * k * 60; fRow(ctx, Math.round(cx - w - 1), Math.round(cx + w + 1), y, N('#8a7050')); fRow(ctx, Math.round(cx - w), Math.round(cx + w), y, N(mix('#d8c090', '#b8a070', r() * .5))); }
+    for (let i = 0; i < 40; i++){ const y = hz + 8 + Math.floor(r() * 56), k = (y - hz) / (H - hz), cx = 160 + 30 * Math.sin(k * 2.2 + .5) * k; px(ctx, Math.round(cx - k * k * 50 + r() * k * k * 100), y, 2, 1, N('#a89070')); }
+    for (let i = 0; i < 7; i++){ const k = .15 + i * .12, y = Math.round(hz + k * (H - hz)), cx = 160 + 30 * Math.sin(k * 2.2 + .5) * k, w = 2 + k * k * 60; fTree(ctx, Math.round(cx - w - 10 - k * 30), y, Math.round(8 + k * 26), '#3f8a3a', N, r); if (i % 2) fTree(ctx, Math.round(cx + w + 12 + k * 30), y, Math.round(8 + k * 22), '#4f9a40', N, r); }
+    // panneau à deux flèches et borne
+    const sx = 238; px(ctx, sx, 66, 3, 44, N('#5a3418')); px(ctx, sx + 1, 66, 1, 44, N('#8a5630'));
+    for (let i = 0; i < 2; i++){ const y = 70 + i * 12, d = i ? -1 : 1, x0 = d > 0 ? sx + 3 : sx - 28; px(ctx, x0, y, 28, 7, N('#a8743e')); px(ctx, x0, y, 28, 1, N('#c8945a')); for (let j = 0; j < 4; j++) px(ctx, d > 0 ? x0 + 28 + j : x0 - 1 - j, y + j, 1, 7 - 2 * j, N('#a8743e')); for (let j = 0; j < 4; j++) px(ctx, x0 + 5 + j * 5, y + 3, 3, 1, N('#4a2c16')); }
+    px(ctx, 80, 100, 8, 12, N('#c0b8b0')); disc(ctx, 84, 100, 4, N('#c0b8b0')); px(ctx, 80, 100, 2, 12, N('#e0d8d0')); px(ctx, 82, 103, 4, 1, N('#5a525c'));
+  },
+});
 function missionScene(canvas, k, mood, seed){
   const ctx = canvas.getContext('2d'), W = canvas.width, H = canvas.height, r = seeded('scene-' + k + '-' + (seed || '')), N = tintOf(mood);
   ctx.clearRect(0, 0, W, H); (MIS_SCENES[k] || MIS_SCENES.herbes)(ctx, W, H, mood, r, N);

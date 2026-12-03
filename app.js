@@ -1139,7 +1139,7 @@ function viewReglages(){
      Aucune pénalité. Après ${RULES.absenceRetour} jours sans rien, l'XP du jour de reprise compte double.</div></div>
    <div class="win flat col"><div class="qt">Crédits de la carte</div><div class="muted small">Données © les contributeurs d'OpenStreetMap (licence ODbL), tuiles OpenFreeMap, affichage MapLibre. Sons : Kenney (CC0).</div></div>
    <button class="btn danger" data-act="reset">Tout effacer</button>
-   <div class="muted small center">Life RPG · prototype v2.12.2</div>`;
+   <div class="muted small center">Life RPG · prototype v2.13</div>`;
 }
 
 /* ================= v2.2 : la Map, les missions, les breloques, l'or et le marché ================= */
@@ -1173,60 +1173,156 @@ const TRINKETS = [
 const TK = Object.fromEntries(TRINKETS.map(t => [t.k, t]));
 const COIN = TK.piece.g;
 const orTxt = n => `<span class="or">${pix(COIN, 2)} ${n}</span>`;
-// Missions : 6 lieux, chacun avec son dessin
+// Anciennes missions du jour (avant v2.13) : gardées pour les noms dans l'historique
 const MIS = [
-  {k:'grotte', name:'Grotte des chauves-souris', g:['..XXXX..','.XKKKKX.','XKKXXKKX','XKXXXXKX','XKXXXXKX','XKXXXXKX','nnnnnnnn','NNNNNNNN']},
-  {k:'herbes', name:'Cueillette au bois clair', g:['...n....','..nNn.p.','.n.N.pyp','...N..p.','.nnNn.N.','..nNnNN.','...NNN..','..bbbb..']},
-  {k:'peche', name:'Pêche au lac', g:['........','X..XXXX.','XXXcccCX','XcCcXccX','XXXcccCX','X..XXXX.','........','cCcCcCcC']},
-  {k:'ruines', name:'Ruines oubliées', g:['XXXXX...','XwkkX...','.XkX..XX','.XkX.XkX','.XkX.XkX','.XKX.XKX','XkkkXkkX','nnnnnnnn']},
-  {k:'col', name:'Col de la montagne', g:['...XX...','..XwwX..','..XwkX..','.XkkKKX.','.XkKKKX.','XkkKKKKX','XKKKKKKX','nnnnnnnn']},
-  {k:'loup', name:'Traque du loup gris', g:['X.....X.','XkX.XkX.','XkkXkkX.','XkykkykX','.XkkkkX.','..XKKX..','...XX...','........']},
+  {k:'grotte', name:'Grotte des chauves-souris'}, {k:'herbes', name:'Cueillette au bois clair'}, {k:'peche', name:'Pêche au lac'},
+  {k:'ruines', name:'Ruines oubliées'}, {k:'col', name:'Col de la montagne'}, {k:'loup', name:'Traque du loup gris'},
 ];
 const MK = Object.fromEntries(MIS.map(m => [m.k, m]));
-const MIS_RETOUR = 20;   // heure du retour de mission (le soir)
-const MIS_CH = {'-1':95, '0':75, '1':35, '2':10, '3':2};
-const baseCh = gap => gap <= -2 ? 100 : gap >= 4 ? 1 : MIS_CH[gap];
-// Chance finale : base × 1,05 par quête quotidienne validée ce jour-là (plafond ×1,2), + 10 avec une boussole, 100 % max
-const questMult = d => Math.min(1.2, Math.pow(1.05, dailyDone(d)));
-const chanceOf = (lvl, L, d, boost) => Math.min(100, Math.round(baseCh(lvl - L) * questMult(d)) + (boost ? 10 : 0));
-const persoMis = () => Math.max(1, persoLvl);
-function misOffers(d, salt){
-  const L = persoMis(), r = seeded('mis-' + d + '-' + salt);
-  const pool = MIS.map(m => m.k), pick = () => pool.splice(Math.floor(r() * pool.length), 1)[0];
-  const lv = [L, L + 1 + (r() < .5 ? 0 : 1), Math.max(1, L - 2) + Math.floor(r() * (Math.min(L + 4, L + 2 + 4) - Math.max(1, L - 2) + 1))];
-  return lv.map(l => ({lvl: Math.min(l, L + 4), t: pick()})).sort((a, b) => a.lvl - b.lvl);
+/* v2.13 : missions de la vraie vie. Le lundi, 3 missions de la semaine ; le 1er du mois, 3 missions du mois.
+   On en choisit une, on la fait pour de vrai, on la valide : or + breloques tout de suite. Pas faite : elle expire, sans pénalité.
+   Chaque ligne : décor | ambiance forcée (vide = l'heure réelle) | palier de récompense 1 à 3 | nom */
+const MIS_W = `ville||1|Marcher 1 h dans un quartier inconnu
+interieur||1|Cuisiner un plat jamais fait
+interieur||1|Appeler un proche perdu de vue
+nuit|nuit|2|Soirée sans écran après 21 h
+arene||2|Essayer un sport nouveau
+interieur||2|Désencombrer une pièce
+herbes||1|Lire 1 h dans un café ou un parc
+ville||1|Rendre un service non demandé
+col|aube|2|Regarder un lever de soleil
+route||2|Courir 5 km
+interieur||2|Préparer tes repas pour 3 jours
+ecrit||1|Écrire une lettre ou une carte à la main
+arene||3|Aller à la salle 3 fois
+herbes||1|Pique-niquer
+interieur||2|Prendre un bain froid ou une douche froide de 2 min
+ecrit||1|Visiter une bibliothèque
+ecrit||1|Apprendre 10 mots d'une langue
+interieur||2|Cuisiner pour quelqu'un
+route||2|Faire une sortie vélo d'1 h
+herbes||1|Jardiner ou t'occuper d'une plante
+col|aube|2|Méditer 10 min chaque jour pendant 3 jours
+arene||1|Faire une séance d'étirements de 30 min
+taverne||1|Essayer un café jamais testé
+marche||2|Passer une journée sans sucre ajouté
+ville||1|Prendre une photo d'un beau détail de ta ville
+taverne||1|Jouer à un jeu de société avec des gens
+nuit|nuit|3|Te coucher avant 23 h 3 soirs d'affilée
+interieur||2|Réparer un objet cassé
+ville||2|Faire un compliment sincère à 3 personnes
+marche||1|Visiter un marché local
+peche||2|Nager 30 min
+interieur||1|Ranger ton téléphone (photos, apps inutiles)
+herbes||1|Faire une sieste sans culpabilité
+interieur||1|Écouter un album entier sans rien faire d'autre
+ville||2|Monter tous les escaliers de la journée à pied
+route||2|Faire 10 000 pas en un jour
+ville||1|Faire un don à une association
+ecrit||1|Rédiger ton bilan de la semaine
+taverne||1|Dîner sans téléphone sur la table
+taverne||1|Faire une partie d'échecs en vrai
+ecrit||1|Dessiner ou peindre 30 min
+interieur||1|Regarder un documentaire et en retenir 3 choses
+nuit|nuit|1|Faire une balade nocturne
+route||3|Prendre le train ou le bus vers un endroit au hasard
+herbes||3|Boire 2 L d'eau 5 jours de suite
+nuit|nuit|2|Écrire 3 choses pour lesquelles tu es reconnaissant, 3 soirs
+ville||2|Aider un voisin
+route||2|Faire le ménage à fond de ta voiture ou de ton vélo
+ecrit||1|Apprendre un tour de magie ou un nœud
+marche||1|Tester un nouveau fruit ou légume
+foret||1|Faire un tour en forêt
+col|aube|2|Te lever 1 h plus tôt un jour pour un projet perso
+ecrit||2|Envoyer un message de remerciement à un ancien prof ou mentor
+arene||1|Faire une séance de yoga
+interieur||3|Ranger ta garde-robe et donner ce que tu ne portes plus
+interieur||2|Faire une recette d'un autre pays
+ville||2|Assister à un événement gratuit en ville
+arene||2|Faire 50 pompes en une journée
+foret||2|Passer 2 h sans téléphone dehors
+ecrit||1|Planifier ta semaine suivante sur papier`;
+const MIS_M = `taverne||1|Manger dans un restaurant d'une cuisine inconnue
+ville||2|Visiter une ville jamais vue
+col||2|Faire une randonnée d'une demi-journée
+ruines||1|Visiter un musée ou une exposition
+nuit|nuit|1|Aller à un concert ou un spectacle vivant
+taverne||2|Inviter des amis à dîner chez toi
+ville||3|Faire du bénévolat
+herbes||1|Passer une journée complète sans réseaux sociaux
+ecrit||2|Lire un livre en entier
+ecrit||3|Apprendre une compétence concrète de A à Z
+foret|nuit|3|Dormir une nuit en camping ou en refuge
+route||3|Faire une course officielle (5 km, 10 km…)
+arene||2|Prendre un cours d'essai (danse, boxe, poterie…)
+col||3|Monter un sommet ou un col
+herbes||2|Organiser une sortie de groupe
+route||3|Faire un voyage d'un week-end
+taverne||2|Cuisiner un repas complet de 3 plats
+ruines||1|Visiter un château, une ruine ou un site historique
+peche||2|Faire du kayak, du paddle ou de la voile
+nuit|nuit|1|Aller au cinéma seul
+interieur||3|Apprendre à jouer un morceau de musique
+ecrit||2|Écrire un texte de 1 000 mots (récit, réflexion)
+ecrit||2|Faire un bilan financier et fixer un objectif d'épargne
+marche||1|Passer 24 h sans dépenser d'argent
+peche||2|Te baigner dans un lac ou une rivière (ou une baignade hivernale)
+loup||2|Faire un tour en ski, en raquettes ou en luge
+ruines||1|Visiter un lieu touristique de ta propre région
+arene||1|Assister à un match sportif en direct
+route||3|Faire une sortie vélo de 50 km
+taverne||2|Rencontrer quelqu'un de nouveau et prendre un café avec lui
+ville||2|Faire un bilan de santé (dentiste, médecin)
+interieur||2|Construire ou bricoler un objet
+foret||2|Passer une journée entière dans la nature
+interieur||2|Apprendre une recette de pain ou de pâtisserie
+taverne||1|Faire une soirée jeux ou quiz avec des amis
+ecrit||1|Aller à une conférence ou un atelier
+route||3|Visiter un pays voisin
+interieur||2|Offrir un cadeau fait main
+ville||2|Faire une journée « oui » (accepter toutes les propositions raisonnables)
+ecrit||1|Écrire une lettre à toi-même dans un an`;
+const parseMis = (txt, p) => txt.trim().split('\n').map((l, i) => { const [sc, mood, t, name] = l.split('|'); return {k: p + (i + 1), p, sc, mood, t: +t, name}; });
+const MISW = parseMis(MIS_W, 'w'), MISM = parseMis(MIS_M, 'm');
+const MISK = Object.fromEntries([...MISW, ...MISM].map(m => [m.k, m]));
+const MIS_OR = {w: [0, 80, 120, 160], m: [0, 300, 450, 600]};   // or selon le palier
+const MIS_LVL = {w: 4, m: 8};                                     // qualité du tirage des breloques
+const misGold = m => MIS_OR[m.p][m.t];
+const misLoot = m => (m.p === 'm' ? 2 : 1) + (owned('sac') ? 1 : 0);
+const monthKey = (s = today()) => s.slice(0, 7);
+const misKey = p => p === 'w' ? weekKey(today()) : monthKey();
+const misEnd = (p, key) => p === 'w' ? addDays(key, 6) : ymd(new Date(+key.slice(0, 4), +key.slice(5, 7), 0));
+// Trois offres tirées au sort (graine : période + relance), en évitant les missions déjà accomplies tant qu'il en reste assez
+function misOffers(p, key, salt){
+  const done = new Set(); for (const P of ['mw', 'mm']) for (const R of Object.values(S[P] || {})) if (R.done) done.add(R.offers[R.pick]);
+  const all = (p === 'w' ? MISW : MISM).map(m => m.k); let pool = all.filter(k => !done.has(k)); if (pool.length < 3) pool = all.slice();
+  const r = seeded('mis2-' + key + '-' + salt), out = [];
+  while (out.length < 3) out.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
+  return out;
 }
-function misDay(d = today()){
-  S.mis = S.mis || {};
-  if (!S.mis[d]){ S.mis[d] = {salt:0, offers: misOffers(d, 0), pick:null}; save(); }
-  return S.mis[d];
+function misRec(p){
+  const P = 'm' + p, key = misKey(p); S[P] = S[P] || {};
+  if (!S[P][key]){ S[P][key] = {id: P + '-' + key, offers: misOffers(p, key, 0), salt: 0, pick: null, done: null}; save(); }
+  return S[P][key];
 }
-const misOpen = () => new Date().getHours() < MIS_RETOUR;
-// Tirage d'une breloque : les raretés au-dessus de « commune » deviennent plus probables avec le niveau de la mission
+// Tirage d'une breloque : les raretés au-dessus de « commune » deviennent plus probables avec le niveau
 function drawTrinket(r, lvl){
   const w = RARE.map((x, i) => i ? x.w * (1 + .35 * (lvl - 1)) : x.w), tot = w.reduce((a, b) => a + b, 0);
   let x = r() * tot, ri = 0; while (ri < w.length - 1 && x >= w[ri]){ x -= w[ri]; ri++; }
   const l = TRINKETS.filter(t => t.r === ri); return l[Math.floor(r() * l.length)].k;
 }
-// Retour de mission : le soir du jour choisi (ou plus tard si l'appli n'a pas été ouverte). Tirage fixé par la date.
-function resolveMissions(){
-  let ch = false; const t = today(), late = !misOpen();
-  for (const d in S.mis || {}){
-    const M = S.mis[d]; if (M.pick == null || M.res) continue;
-    if (d > t || (d === t && !late)) continue;
-    const o = M.offers[M.pick], pc = chanceOf(o.lvl, M.L, d, M.boost), r = seeded('roll-' + d + '-' + o.t + '-' + o.lvl);
-    const ok = r() * 100 < pc, loot = [];
-    if (ok){ const n = 1 + Math.floor((o.lvl - 1) / 3) + ((S.owned || {}).sac ? 1 : 0);
-      for (let i = 0; i < n; i++){ const k = drawTrinket(r, o.lvl); loot.push(k); S.bag.push({id: uid(), k, d}); S.found[k] = true; } }
-    M.res = {ok, ch: pc, loot, seen: false}; ch = true;
-  }
-  return ch;
+// v2.13 : passage aux missions de la vraie vie. Une ancienne mission en route revient réussie (1 breloque) ; les boussoles sont remboursées.
+function migrate213(){
+  if (S.mig213) return false;
+  for (const d in S.mis || {}){ const M = S.mis[d]; if (M.pick == null || M.res) continue;
+    const k = drawTrinket(seeded('roll-' + d), 3); S.bag.push({id: uid(), k, d}); S.found[k] = true; M.res = {ok: true, ch: 100, loot: [k], seen: true}; }
+  const nb = (S.owned || {}).boussole || 0; if (nb){ S.gold += nb * 100; delete S.owned.boussole; }
+  S.mig213 = true; return true;
 }
 // Le marché
 const SHOP = [
-  {k:'boussole', name:'Boussole', price:100, kind:'conso', desc:'+10 % de chance sur ta prochaine mission.', g:['..XXXX..','.XggggX.','XgwrwwgX','XgwrwwgX','XgwwKwgX','XgwwKwgX','.XggggX.','..XXXX..']},
-  {k:'lanterne', name:'Lanterne', price:40, kind:'conso', desc:'Relance les 3 missions du jour (avant de partir).', g:['...XX...','..X..X..','.XXXXXX.','.XyooyX.','.XoyyoX.','.XyooyX.','.XXXXXX.','..XXXX..']},
-  {k:'sac', name:'Grand sac', price:800, kind:'perm', desc:'+1 breloque à chaque mission réussie. Pour toujours.', g:['..XXXX..','.XbXXbX.','XbbbbbbX','XBBBBBBX','XbbgbbbX','XbbbbbbX','XBBBBBBX','.XXXXXX.']},
+  {k:'lanterne', name:'Lanterne', price:40, kind:'conso', desc:'Relance les 3 missions proposées (avant d\'en choisir une).', g:['...XX...','..X..X..','.XXXXXX.','.XyooyX.','.XoyyoX.','.XyooyX.','.XXXXXX.','..XXXX..']},
+  {k:'sac', name:'Grand sac', price:800, kind:'perm', desc:'+1 breloque à chaque mission accomplie. Pour toujours.', g:['..XXXX..','.XbXXbX.','XbbbbbbX','XBBBBBBX','XbbgbbbX','XbbbbbbX','XBBBBBBX','.XXXXXX.']},
   {k:'chat', name:'Chat roux', price:1200, kind:'perm', desc:'Un compagnon. Il s\'assoit à côté de toi au feu de camp et dort dans ta cabane.', g:['X...X...','XoXoX...','XoooX...','XXoXX..X','.XooooXo','.XooOoX.','.XoXXoX.','.XX..XX.']},
   {k:'plante', name:'Plante en pot', price:150, kind:'deco', desc:'Près de la porte de ta cabane.', g:['..n..n..','.nNnnNn.','..nNNn..','...NN...','.XXXXXX.','.XoooOX.','..XoOX..','..XXXX..']},
   {k:'tapis', name:'Tapis tressé', price:200, kind:'deco', desc:'Au milieu du plancher de ta cabane.', g:['........','........','XXXXXXXX','XoyoyoyX','XooooooX','XoyoyoyX','XXXXXXXX','........']},
@@ -1242,41 +1338,42 @@ const shopTenues = () => Object.entries(WARDROBE).flatMap(([part, l]) => l.filte
 const titleTxt = () => S.title && SK['t:' + S.title] ? SK['t:' + S.title].title : '';
 
 function viewMap(snap){
-  const t = today(), M = misDay(t), nBag = S.bag.length;
+  const t = today(), nBag = S.bag.length;
   const hot = (l, tp, w, h, href, act, label) => `<a class="map-hot" style="left:${l}%;top:${tp}%;width:${w}%;height:${h}%" ${href ? `href="${href}"` : `href="#map" data-act="${act}"`} aria-label="${label}"></a>`;
   const lab = (l, tp, txt) => `<span class="map-lab" style="left:${l}%;top:${tp}%">${txt}</span>`;
-  // Mission du jour
-  let mis;
-  const o = M.pick != null ? M.offers[M.pick] : null;
-  if (o && M.res){
-    const sum = M.res.loot.reduce((a, k) => a + TK[k].v, 0);
-    mis = M.res.ok ? `<div class="win mis-res ok"><div class="mis-card">${misBg(o.t)}<div class="mis-in"><div class="ttl" style="color:#8ee07a">MISSION RÉUSSIE</div></div></div>
-        <div class="row"><div class="grow col"><span class="name">${MK[o.t].name} · niv ${o.lvl}</span><span class="muted small">Chance : ${M.res.ch} %. Tu rapportes ${M.res.loot.length} breloque${M.res.loot.length > 1 ? 's' : ''} (valeur ${sum} or).</span></div></div>
-        <div class="row wrap" style="gap:10px">${M.res.loot.map(k => `<div class="loot" style="--rc:${RARE[TK[k].r].c}">${pix(TK[k].g, 4)}<span>${TK[k].name}</span></div>`).join('')}</div>
-        <a class="btn sm pri" href="#marche" style="text-align:center;text-decoration:none">Aller vendre au marché</a></div>`
-      : `<div class="win mis-res"><div class="mis-card">${misBg(o.t)}<div class="mis-in"><div class="ttl" style="color:#ff8a7a">MISSION RATÉE</div></div></div>
-        <div class="row"><div class="grow col"><span class="name">${MK[o.t].name} · niv ${o.lvl}</span><span class="muted small">Chance : ${M.res.ch} %. Tu reviens les mains vides. Demain, trois nouvelles missions t'attendent.</span></div></div></div>`;
-  } else if (o){
-    const pc = chanceOf(o.lvl, M.L, t, M.boost);
-    mis = `<div class="mis-card tall">${misBg(o.t)}<div class="mis-in col" style="align-items:stretch"><div class="ttl" style="color:var(--accent)">EN ROUTE</div>
-      <div class="row"><div class="grow col"><span class="name">${MK[o.t].name} · niv ${o.lvl}</span>
-      <span class="muted small">Retour ce soir à ${MIS_RETOUR} h. Chance actuelle : <b style="color:var(--accent)">${pc} %</b>${M.boost ? ' (boussole comprise)' : ''}.<br>Chaque quête quotidienne validée avant le retour l'augmente (×1,05 par quête, ×1,2 max).</span></div></div></div></div>`;
-  } else if (!misOpen()){
-    mis = `<div class="win flat"><div class="muted">Trop tard pour partir aujourd'hui : les missions se choisissent avant ${MIS_RETOUR} h. Trois nouvelles missions t'attendent demain matin.</div></div>`;
-  } else {
-    const nb = owned('boussole') || 0, nl = owned('lanterne') || 0;
-    mis = `<div class="win flat"><div class="muted small">Choisis UNE mission. Tu pars maintenant et tu reviens ce soir à ${MIS_RETOUR} h avec le résultat. Chaque quête quotidienne validée d'ici là augmente ta chance (×1,05 par quête, ×1,2 max). Quêtes validées aujourd'hui : ${dailyDone(t)}.</div></div>
-      ${M.offers.map((x, i) => { const pc = chanceOf(x.lvl, persoMis(), t, misBoost && nb > 0); const gap = x.lvl - persoMis();
-        return `<div class="mis-card">${misBg(x.t)}<div class="mis-in"><div class="grow col"><span class="name">${MK[x.t].name}</span>
-          <span class="small">Niveau ${x.lvl}${gap === 0 ? ' · ton niveau' : gap > 0 ? ` · +${gap}` : ` · ${gap}`} · ${1 + Math.floor((x.lvl - 1) / 3)} breloque${x.lvl > 3 ? 's' : ''} si réussite</span></div>
-          <div class="col" style="align-items:flex-end;gap:4px"><span class="ttl pct" style="color:${pc >= 75 ? '#8ee07a' : pc >= 30 ? 'var(--accent)' : '#ff8a7a'}">${pc} %</span><button class="btn sm pri" data-act="misGo" data-i="${i}">Partir</button></div></div></div>`; }).join('')}
-      <div class="row wrap" style="gap:8px">${nb ? `<button class="btn sm ${misBoost ? 'pri' : ''}" data-act="misBoost">${pix(SK.boussole.g, 2)} Boussole ${misBoost ? 'prête' : 'rangée'} (${nb})</button>` : ''}
-        ${nl ? `<button class="btn sm" data-act="misReroll">${pix(SK.lanterne.g, 2)} Relancer (${nl})</button>` : ''}</div>`;
-  }
+  // Missions de la semaine et du mois
+  const misCard = (m, inner, cls = '') => `<div class="mis-card ${cls}">${misBg(m)}<div class="mis-in">${inner}</div></div>`;
+  const rew = m => `${orTxt(misGold(m))} · ${misLoot(m)} breloque${misLoot(m) > 1 ? 's' : ''}`;
+  const misBlock = p => {
+    const R = misRec(p), end = misEnd(p, misKey(p)), left = diffDays(t, end);
+    const until = `${left === 0 ? 'dernier jour' : `encore ${left + 1} jours`} · jusqu'au ${longDate(end)}`;
+    let body;
+    if (R.done){ const m = MISK[R.offers[R.pick]];
+      body = `<div class="win mis-res ok">${misCard(m, `<div class="grow col"><span class="ttl" style="color:#8ee07a">MISSION ACCOMPLIE</span><span class="name">${m.name}</span></div>`)}
+        <div class="muted small">Tu as gagné ${orTxt(R.gold)} et ${R.loot.length} breloque${R.loot.length > 1 ? 's' : ''}. Nouvelle mission ${p === 'w' ? 'lundi' : 'le 1er du mois'}.</div>
+        <div class="row wrap" style="gap:10px">${R.loot.map(k => `<div class="loot" style="--rc:${RARE[TK[k].r].c}">${pix(TK[k].g, 4)}<span>${TK[k].name}</span></div>`).join('')}</div>
+        <div class="row" style="gap:8px">${R.photo ? `<button class="btn sm grow" data-act="photoView" data-id="${R.id}">Voir le souvenir</button>` : `<button class="btn sm grow" data-act="photoCam" data-id="${R.id}">Photo souvenir</button>`}<a class="btn sm grow" href="#marche" style="text-align:center;text-decoration:none">Vendre au marché</a></div></div>`;
+    } else if (R.pick != null){ const m = MISK[R.offers[R.pick]];
+      body = `${misCard(m, `<div class="grow col"><span class="ttl" style="color:var(--accent)">EN COURS</span><span class="name">${m.name}</span><span class="small">${rew(m)}</span></div>`, 'tall')}
+        <div class="row" style="gap:8px"><button class="btn grow pri" data-act="misDone" data-p="${p}">✓ Mission accomplie</button><button class="btn sm ghost" data-act="misChange" data-p="${p}">Changer</button></div>
+        <div class="muted small">Fais-la dans la vraie vie, puis valide-la. Pas faite à temps : elle expire, sans pénalité.</div>`;
+    } else {
+      const nl = owned('lanterne') || 0;
+      body = `<div class="muted small">Choisis UNE mission, fais-la dans la vraie vie, puis reviens la valider ici.</div>
+        ${R.offers.map((k, i) => { const m = MISK[k]; return misCard(m, `<div class="grow col"><span class="name">${m.name}</span><span class="small">${rew(m)}</span></div><button class="btn sm pri" data-act="misPick" data-p="${p}" data-i="${i}">Choisir</button>`); }).join('')}
+        ${nl ? `<button class="btn sm" data-act="misReroll" data-p="${p}" style="align-self:flex-start">${pix(SK.lanterne.g, 2)} Relancer les 3 (${nl})</button>` : ''}`;
+    }
+    return `<div class="mis-h"><span class="ttl">${p === 'w' ? 'CETTE SEMAINE' : 'CE MOIS-CI'}</span><span class="muted small">${until}</span></div><div class="col" style="gap:6px">${body}</div>`;
+  };
+  const mis = misBlock('w') + misBlock('m');
   // Historique et collection
-  const past = Object.keys(S.mis || {}).filter(d => d < t && S.mis[d].res).sort().reverse().slice(0, 7);
-  const hist = past.length ? fold('hist', 'DERNIÈRES MISSIONS', `<div class="win flat log">${past.map(d => { const X = S.mis[d], x = X.offers[X.pick];
-    return `<div><span class="d">${shortDate(d)}</span><span class="grow">${MK[x.t].name} · niv ${x.lvl}</span><span style="color:${X.res.ok ? 'var(--vit)' : 'var(--accent2)'}">${X.res.ok ? '✓ ' + X.res.loot.length : '✗'}</span></div>`; }).join('')}</div>`) : '';
+  const HI = [];
+  for (const p of ['w', 'm']) for (const [key, R] of Object.entries(S['m' + p] || {})) if (R.pick != null && (R.done || key < misKey(p)))
+    HI.push({d: R.done || misEnd(p, key), n: MISK[R.offers[R.pick]].name, ok: !!R.done, st: R.done ? `✓ ${R.gold}` : 'expirée'});
+  for (const d in S.mis || {}){ const X = S.mis[d]; if (X.res && X.pick != null) HI.push({d, n: (MK[X.offers[X.pick].t] || {}).name || 'Mission', ok: X.res.ok, st: X.res.ok ? '✓' : '✗'}); }
+  HI.sort((a, b) => b.d.localeCompare(a.d));
+  const hist = HI.length ? fold('hist', 'DERNIÈRES MISSIONS', `<div class="win flat log">${HI.slice(0, 8).map(h =>
+    `<div><span class="d">${shortDate(h.d)}</span><span class="grow">${h.n}</span><span style="color:${h.ok ? 'var(--vit)' : 'var(--muted,#9a8e9e)'}">${h.st}</span></div>`).join('')}</div>`) : '';
   const nf = TRINKETS.filter(x => S.found[x.k]).length;
   const nOwn = {}; S.bag.forEach(b => nOwn[b.k] = (nOwn[b.k] || 0) + 1);   // exemplaires dans le sac (petit nombre en bas à droite, max 99)
   const coll = fold('coll', `COLLECTION · ${nf}/${TRINKETS.length} BRELOQUES`, `<div class="win flat"><div class="coll">${TRINKETS.map(x => S.found[x.k]
@@ -1306,7 +1403,7 @@ function viewMap(snap){
         : `<button class="fab ${mePos ? '' : 'pri'}" data-act="geo">◎ Moi</button><button class="fab pri" data-act="pinAdd">+ Lieu</button>`}</div></div>`)}
 <!--/tete-->
     <div class="row" style="gap:8px"><a class="btn grow cab-link" href="#cabane" style="text-align:center;text-decoration:none">Ta cabane</a><a class="btn grow" href="#marche" style="text-align:center;text-decoration:none">Le marché</a></div>
-    ${geoHelp}${vue === 'decouv' ? carnet() : ''}<div class="sec" id="mis-sec">Mission du jour</div>${mis}${vue === 'decouv' ? '' : vue === 'villes' ? villesL + lieux : lieux + villesL}${hist}${coll}`;
+    ${geoHelp}${vue === 'decouv' ? carnet() : ''}<div class="sec" id="mis-sec">Missions</div>${mis}${vue === 'decouv' ? '' : vue === 'villes' ? villesL + lieux : lieux + villesL}${hist}${coll}`;
 }
 // Carnet d'exploration : chaque découverte est rangée sous le parchemin de ville le plus proche (≤ 10 km)
 function carnet(){
@@ -1324,8 +1421,7 @@ function carnet(){
   return fold('carnet', `CARNET D'EXPLORATION · ${(S.decF || []).length}`, `<div class="win flat col">${act}
     ${keys.map(k => `<div class="dec-ville">${k ? esc(k) : 'Terres inconnues'}</div>${G[k].sort((a, b) => b.d.localeCompare(a.d)).map(row).join('')}`).join('')}</div>`);
 }
-let misBoost = true;
-const misBg = k => `<canvas class="mis-bg" width="300" height="120" data-k="${k}"></canvas>`;
+const misBg = m => `<canvas class="mis-bg" width="300" height="120" data-k="${m.sc}" data-m="${m.mood || ''}" data-s="${m.k}"></canvas>`;
 
 function viewMarche(snap){
   const groups = {}; S.bag.forEach(b => (groups[b.k] = groups[b.k] || []).push(b));
@@ -1356,14 +1452,20 @@ function viewMarche(snap){
 }
 const SHOP_ACTS = {
   foret(){ toast('La forêt est fermée… pour l\'instant.'); },
-  misBoost(){ misBoost = !misBoost; },
-  misGo(el){ const t = today(), M = misDay(t), o = M.offers[+el.dataset.i]; if (M.pick != null || !misOpen() || !o) return;
-    const boost = misBoost && owned('boussole') > 0, pc = chanceOf(o.lvl, persoMis(), t, boost);
-    if (!sure(el, `Partir pour « ${MK[o.t].name} » (niveau ${o.lvl}) ? Chance actuelle : ${pc} %${boost ? ', boussole comprise' : ''}. Tu ne pourras plus changer de mission aujourd'hui.`, 'Oui, partir')) return;
-    M.pick = +el.dataset.i; M.L = persoMis(); M.boost = boost; if (boost) S.owned.boussole--; toast(`En route ! Retour à ${MIS_RETOUR} h.`); },
-  misReroll(el){ const t = today(), M = misDay(t); if (M.pick != null || !(owned('lanterne') > 0)) return;
-    if (!sure(el, 'Allumer une lanterne pour relancer les 3 missions du jour ?', 'Oui, relancer')) return;
-    S.owned.lanterne--; M.salt++; M.offers = misOffers(t, M.salt); toast('Trois nouvelles missions !'); },
+  misPick(el){ const p = el.dataset.p, R = misRec(p), k = R.offers[+el.dataset.i]; if (R.pick != null || R.done || !k) return;
+    R.pick = +el.dataset.i; toast('Mission choisie. À toi de jouer !'); },
+  misChange(el){ const R = misRec(el.dataset.p); if (R.pick == null || R.done) return;
+    if (!sure(el, 'Revenir aux 3 missions proposées pour en choisir une autre ?', 'Oui, changer')) return;
+    R.pick = null; },
+  misDone(el){ const p = el.dataset.p, R = misRec(p); if (R.pick == null || R.done) return; const m = MISK[R.offers[R.pick]];
+    if (!sure(el, `Tu as vraiment accompli « ${m.name} » dans la vraie vie ?`, 'Oui, accomplie')) return;
+    const r = seeded('loot2-' + R.id + '-' + m.k), n = misLoot(m), loot = [];
+    for (let i = 0; i < n; i++){ const k = drawTrinket(r, MIS_LVL[p]); loot.push(k); S.bag.push({id: uid(), k, d: today()}); S.found[k] = true; }
+    R.done = today(); R.gold = misGold(m); R.loot = loot; R.name = m.name; S.gold += R.gold;
+    play('quete'); toast(`Mission accomplie ! +${R.gold} or, ${n} breloque${n > 1 ? 's' : ''}`, 'lvl', 3500); },
+  misReroll(el){ const p = el.dataset.p, R = misRec(p); if (R.pick != null || R.done || !(owned('lanterne') > 0)) return;
+    if (!sure(el, 'Allumer une lanterne pour tirer 3 nouvelles missions ?', 'Oui, relancer')) return;
+    S.owned.lanterne--; R.salt++; R.offers = misOffers(p, misKey(p), R.salt); toast('Trois nouvelles missions !'); },
   sell(el){ const i = S.bag.findIndex(b => b.k === el.dataset.k); if (i < 0) return; S.gold += TK[el.dataset.k].v; S.bag.splice(i, 1); toast(`+${TK[el.dataset.k].v} or`); },
   sellAll(el){ const k = el.dataset.k, n = S.bag.filter(b => b.k === k).length;
     if (!sure(el, `Vendre tes ${n} ${TK[k].name} pour ${n * TK[k].v} or ?`, 'Oui, vendre')) return;
@@ -1589,7 +1691,7 @@ function drawDec(){
     pinMarkers.push(new maplibregl.Marker({element: d, anchor: 'bottom'}).setLngLat([f.lng, f.lat]).setPopup(pop).addTo(LMAP));
   });
 }
-const photoOwner = id => (S.pins || []).find(x => x.id === id) || (S.decF || []).find(x => x.id === id);
+const photoOwner = id => (S.pins || []).find(x => x.id === id) || (S.decF || []).find(x => x.id === id) || [...Object.values(S.mw || {}), ...Object.values(S.mm || {})].find(x => x.id === id && x.done);
 // « Voir » depuis une liste : déplie la carte si elle est pliée, remonte en haut, puis centre le lieu
 function mapGo(p){ S.fold = S.fold || {}; S.fold.carte = true;
   setTimeout(() => { document.querySelector('.pane-scroll')?.scrollTo({top: 0}); LMAP.resize(); LMAP.easeTo({center: [p.lng, p.lat], zoom: Math.max(LMAP.getZoom(), 16)}); }, 80); }
@@ -1877,7 +1979,7 @@ function render(){
   applyTheme();
   const snap = snapshot(), r = route();
   persoLvl = snap.perso;
-  if (resolveMissions()) save();
+  if (migrate213()) save();
   document.body.classList.toggle('has-scene', r === 'jour' || r === 'fiche'); document.body.dataset.route = r;
   const y = scroller().scrollTop;
   let html = VIEWS[r](snap, routeArg());
@@ -1890,11 +1992,11 @@ function render(){
   drawWorld(r, snap);
   if (r === 'cabane'){ const cv = document.getElementById('cabcv'); if (cv && typeof cabinInterior === 'function') cabinInterior(cv, Object.assign(decoItems(), cabItems(snap.perso)), skyMood()); }
   const parent = {force:'fiche', savoir:'fiche', sagesse:'fiche', strategie:'fiche', vitalite:'fiche', reglages:'fiche', cabane:'fiche', marche:'map'}[r] || r;
-  const misNew = Object.values(S.mis || {}).some(M => M.res && !M.res.seen);
-  if (r === 'map') for (const d in S.mis || {}) if (S.mis[d].res) S.mis[d].res.seen = true;
+  const misNew = ['w', 'm'].some(p => { const R = (S['m' + p] || {})[misKey(p)]; return !R || (R.pick == null && !R.seen); });   // nouvelles offres pas encore vues
+  if (r === 'map') ['w', 'm'].forEach(p => { misRec(p).seen = true; });
   mountMap(r);
   if (r === 'map'){ save(); const mood = skyMood();
-    document.querySelectorAll('canvas.mis-bg').forEach(c => missionScene(c, c.dataset.k, mood, today())); }
+    document.querySelectorAll('canvas.mis-bg').forEach(c => missionScene(c, c.dataset.k, c.dataset.m || mood, c.dataset.s)); }
   document.getElementById('tabs').innerHTML = TABS.map(([k,l]) => `<a href="#${k}" class="${k===parent?'on':''}">${k===parent?HAND:''}${l}${k === 'map' && misNew && r !== 'map' ? '<b class="mdot"></b>' : ''}</a>`).join('');
   if (render.keepScroll) scroller().scrollTop = y; render.keepScroll = false;
   setTimeout(vvFix, 0);   // un champ remplacé par le rendu ne déclenche pas toujours « focusout »
