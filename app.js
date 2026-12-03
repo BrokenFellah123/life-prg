@@ -821,8 +821,8 @@ function dqManager(){
     <button class="btn pri" data-act="dqEdit">Terminé</button>`;
 }
 // Section repliable (toucher le titre ouvre / ferme), état mémorisé
-function fold(id, title, body){
-  const open = (S.fold || {})[id] !== false;
+function fold(id, title, body, defOpen = true){
+  const v = (S.fold || {})[id], open = v === undefined ? defOpen : v !== false;
   return `<details class="win fold" id="fold-${id}" ${open ? 'open' : ''}><summary class="ttl">${title}</summary><div class="col" style="gap:8px;margin-top:6px">${body}</div></details>`;
 }
 // Une quête principale / secondaire validée disparaît de l'écran à minuit (son XP reste)
@@ -936,11 +936,11 @@ function viewForce(snap){
   const w = doneToday();
   let sess;
   if (w && !S.cur){
-    sess = `<div class="sec">Séance du jour · ${sessName(w.type)}</div><div class="win flat">
+    sess = fold('seance', `SÉANCE DU JOUR · ${esc(sessName(w.type)).toUpperCase()}`, `<div class="win flat">
       <div class="ttl" style="color:var(--vit)">SÉANCE TERMINÉE · +${RULES.seance + bonusXP(w)} XP</div>
       ${Object.entries(w.ex).map(([id,e]) => `<div class="row small"><span class="grow">${esc((exDef(id) || [, '?'])[1])}</span><span class="num">${(exDef(id) || [])[4]==='simple' ? '✓ fait' : ((exDef(id) || [])[4]==='sec'?'':kgTxt(e.kg)+' kg')+' '+e.sets.map(x=>x===1?'■':x===2?'×':'□').join('')}</span></div>`).join('')}
       ${runRow(0, !!(w.run && w.run[0]))}${runRow(1, !!(w.run && w.run[1]))}${protRow(!!w.prot)}
-      <button class="btn sm ghost" data-act="undoWorkout">Annuler cette séance</button></div>`;
+      <button class="btn sm ghost" data-act="undoWorkout">Annuler cette séance</button></div>`);
   } else {
     const c = S.cur || {type: nextType(), date:t, ex:null, run:[false,false]};
     const P = progOf(c.type);
@@ -962,14 +962,14 @@ function viewForce(snap){
     }).join('');
     const types = SESS.map(([k,n]) => `<button class="btn sm ${k===c.type?'pri':''}" data-act="type" data-t="${k}">${n}</button>`).join('');
     const names = [...knownExercises().values()].map(e => `<option value="${esc(e[1])}">`).join('');
-    const addEx = `<div class="win flat col"><div class="ttl" style="font-size:9px;color:var(--accent)">AJOUTER UN EXERCICE À « ${esc(sessName(c.type)).toUpperCase()} »</div>
+    const addEx = fold('addex', `AJOUTER UN EXERCICE · ${esc(sessName(c.type)).toUpperCase()}`, `<div class="win flat col">
       <input placeholder="Nom de l'exercice" data-in="exname" list="exnames" maxlength="60"><datalist id="exnames">${names}</datalist>
       <div class="row"><input class="mid" type="number" inputmode="numeric" min="1" max="10" value="3" data-in="exsets"><span class="muted">séries</span>
         <input class="mid" type="number" inputmode="numeric" min="1" max="300" value="8" data-in="exreps"><span class="muted">reps</span></div>
       <div class="row"><select class="sel" data-in="exkind"><option value="">Charge en kg</option><option value="lest">Lest (poids du corps + kg)</option><option value="sec">Durée (les « reps » sont des secondes)</option><option value="simple">Simple : juste à valider</option></select></div>
       <button class="btn pri" data-act="exAdd" data-t="${c.type}">Ajouter l'exercice</button>
-      <div class="muted small">L'exercice reste dans cette séance pour les prochaines fois. Même nom qu'un exercice déjà fait = son historique et sa dernière charge sont repris.</div></div>`;
-    sess = `<div class="sec">Séance du jour · ${sessName(c.type)}${c.date !== t ? ` (commencée le ${shortDate(c.date)})` : ''}</div>
+      <div class="muted small">L'exercice reste dans cette séance pour les prochaines fois. Même nom qu'un exercice déjà fait = son historique et sa dernière charge sont repris.</div></div>`);
+    sess = fold('seance', `SÉANCE DU JOUR · ${esc(sessName(c.type)).toUpperCase()}${c.date !== t ? ` (DU ${shortDate(c.date)})` : ''}`, `
      <div class="seg2">${types}</div>
      <div class="win flat">
       <div class="muted small">La charge reprend ta dernière saisie : change-la si tu veux augmenter. « Valider » = toutes les séries réussies. « Raté » = fait, mais pas toutes les reps (ne compte pas pour un record).</div>
@@ -978,11 +978,11 @@ function viewForce(snap){
       ${runRow(1, !!(c.run && c.run[1]))}${protRow(!!c.prot)}
       <button class="btn pri" data-act="finish">Terminer la séance · +${RULES.seance + bonusXP(c)} XP</button>
       ${S.cur ? `<button class="btn sm ghost" data-act="abandon">Effacer la séance en cours</button>` : ''}
-     </div>${addEx}`;
+     </div>`) + addEx;
   }
   return `${statHead('for', snap)}${av}${sess}
-   <details><summary>Mes charges</summary><div class="win flat">${chargesTable()}</div></details>
-   <div class="sec">Journal Force</div><div class="win flat">${journal('for', snap)}</div>`;
+   ${fold('charges', 'MES CHARGES', `<div class="win flat">${chargesTable()}</div>`, false)}
+   ${fold('jfor', 'JOURNAL FORCE', `<div class="win flat">${journal('for', snap)}</div>`)}`;
 }
 function chargesTable(){
   return SESS.map(([t]) => `<div class="ttl" style="font-size:9px;color:var(--accent)">${sessName(t)}</div>` +
@@ -1015,7 +1015,9 @@ function viewSavoir(snap, arg){
     const n = Object.values(c.steps).filter(Boolean).length;
     return `<div class="ex has-x"><button class="xdel" data-act="delCourse" data-id="${c.id}" aria-label="Supprimer">✕</button><div class="row" style="align-items:flex-start"><span class="grow name">${esc(c.name)}</span><span class="num muted">${n}/4</span></div>
       <div class="steps">${steps}</div>
-      <div class="row">${c.url ? `<a class="link" href="${esc(c.url)}" target="_blank" rel="noopener">Ouvrir le cours ↗</a>` : `<span class="muted small">Pas de lien</span>`}</div></div>`;
+      ${editingLink === c.id ? `<div class="col" style="gap:6px"><input type="url" value="${esc(c.url || '')}" placeholder="Lien du fichier (iCloud, Drive…)" data-in="curl-${c.id}">
+        <div class="row"><button class="btn sm pri grow" data-act="linkSave" data-id="${c.id}">Enregistrer</button><button class="btn sm ghost" data-act="linkEdit" data-id="">Annuler</button></div></div>`
+      : `<div class="row">${c.url ? `<a class="link grow" href="${esc(c.url)}" target="_blank" rel="noopener">Ouvrir le cours ↗</a>` : `<span class="muted small grow">Pas de lien</span>`}<button class="btn sm ghost" data-act="linkEdit" data-id="${c.id}">${c.url ? 'Modifier le lien' : 'Ajouter un lien'}</button></div>`}</div>`;
   }).join('');
   const here = fid ? S.folders.find(f => f.id === fid).name : 'Tous les cours';
   const exams = S.exams.map(x => `<div class="row has-x" style="padding:6px 34px 6px 0"><button class="xdel" data-act="delExam" data-id="${x.id}" aria-label="Supprimer">✕</button><span class="grow name">${esc(x.name)}</span>
@@ -1034,16 +1036,15 @@ function viewSavoir(snap, arg){
      <input placeholder="Nom du cours (ex. Cardio · Insuffisance cardiaque)" data-in="cname">
      <input type="url" placeholder="Lien du fichier (iCloud, Drive…) facultatif" data-in="curl">
      <button class="btn" data-act="addCourse" data-f="${fid || ''}">Ajouter</button></div>
-   <div class="sec">Examens · +${RULES.examen} XP si réussi</div>
-   <div class="win flat">${exams || '<div class="muted small">Aucun examen.</div>'}
-     <div class="row"><input placeholder="Nom de l'examen" data-in="ename"><button class="btn sm" data-act="addExam">+</button></div></div>
-   <div class="sec">Journal Savoir</div><div class="win flat">${journal('sav', snap)}</div>`;
+   ${fold('exam', `EXAMENS · +${RULES.examen} XP SI RÉUSSI`, `<div class="win flat">${exams || '<div class="muted small">Aucun examen.</div>'}
+     <div class="row"><input placeholder="Nom de l'examen" data-in="ename"><button class="btn sm" data-act="addExam">+</button></div></div>`)}
+   ${fold('jsav', 'JOURNAL SAVOIR', `<div class="win flat">${journal('sav', snap)}</div>`)}`;
 }
 
 // Journal du bureau : enregistré pendant la frappe, sans redessiner l'écran
 function saveJournal(el){ S.journal = S.journal || {}; const v = el.value.replace(/\s+$/, ''); if (v) S.journal[today()] = v; else delete S.journal[today()]; save(); }
 document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.in === 'journal') saveJournal(e.target); });
-let editingBook = null;   // livre en cours de modification (Sagesse)
+let editingBook = null, editingLink = null;   // livre / lien de cours en cours de modification   // livre en cours de modification (Sagesse)
 function viewSagesse(snap){
   const t = today();
   const cur = S.books.filter(b => !b.done), fin = S.books.filter(b => b.done);
@@ -1061,14 +1062,16 @@ function viewSagesse(snap){
      <input class="mid" type="number" inputmode="numeric" min="1" placeholder="pages" data-in="pg-${b.id}"><button class="btn sm" data-act="pagesq" data-id="${b.id}">OK</button>
      <button class="btn sm pri" data-act="finishBook" data-id="${b.id}">Fini · +${RULES.livre}</button></div></div>`; }).join('');
   return `${statHead('sag', snap)}
-   <div class="sec">En cours · ${RULES.page} XP par page</div>
-   <div class="win flat">${books || '<div class="muted small">Aucun livre en cours.</div>'}</div>
-   ${todayLogs.length ? `<div class="win flat"><div class="ttl" style="font-size:9px">AUJOURD'HUI</div>${todayLogs.map(p => `<div class="row small has-x" style="padding:6px 34px 6px 0"><span class="grow">${p.n} pages · ${esc((S.books.find(b=>b.id===p.book)||{}).title||'')}</span><button class="xdel" data-act="delPages" data-id="${p.id}" aria-label="Supprimer">✕</button></div>`).join('')}</div>` : ''}
+   ${fold('encours', `EN COURS · ${RULES.page} XP PAR PAGE`, `   <div class="win flat">${books || '<div class="muted small">Aucun livre en cours.</div>'}</div>
+   ${todayLogs.length ? `<div class="win flat"><div class="ttl" style="font-size:9px">AUJOURD'HUI</div>${todayLogs.map(p => `<div class="row small has-x" style="padding:6px 34px 6px 0"><span class="grow">${p.n} pages · ${esc((S.books.find(b=>b.id===p.book)||{}).title||'')}</span><button class="xdel" data-act="delPages" data-id="${p.id}" aria-label="Supprimer">✕</button></div>`).join('')}</div>` : ''}`)}
    <div class="win flat col"><div class="ttl" style="font-size:9px">AJOUTER UN LIVRE</div>
      <input placeholder="Titre" data-in="btitle"><input type="number" inputmode="numeric" placeholder="Nombre de pages (facultatif)" data-in="btotal">
      <button class="btn" data-act="addBook">Ajouter</button></div>
-   ${fin.length ? `<div class="sec">Livres finis · ${fin.length}</div><div class="win flat">${fin.map(b => editingBook === b.id ? `<div class="ex">${editRow(b)}</div>` : `<div class="row small has-x" style="padding:6px 34px 6px 0">${tools(b)}<span class="grow">${esc(b.title)}</span><span class="num muted">${shortDate(b.done)}</span><button class="btn sm ghost" data-act="editBook" data-id="${b.id}" >Modifier</button><button class="btn sm ghost" data-act="unfinishBook" data-id="${b.id}">↺</button></div>`).join('')}</div>` : ''}
-   <div class="sec">Journal Sagesse</div><div class="win flat">${journal('sag', snap)}</div>`;
+   ${S.books.length ? fold('livres', `MES LIVRES · ${S.books.length} · ${fin.length} FINI${fin.length > 1 ? 'S' : ''}`, `<div class="win flat">${cur.map(b => { const r = readOf(b.id);
+      return `<div class="book-row"><div class="row"><span class="bk-mk">○</span><span class="grow name">${esc(b.title)}</span></div><div class="muted small bk-sub">En cours · ${r}${b.total ? ' / ' + b.total : ''} pages</div></div>`; }).join('')}
+    ${fin.slice().sort((a, b) => (b.done || '').localeCompare(a.done || '')).map(b => editingBook === b.id ? `<div class="ex">${editRow(b)}</div>` : `<div class="book-row has-x">${tools(b)}<div class="row" style="padding-right:30px"><span class="bk-mk ok">✓</span><span class="grow name">${esc(b.title)}</span></div>
+      <div class="row bk-sub"><span class="grow muted small">Fini le ${shortDate(b.done)}</span><button class="btn sm ghost" data-act="editBook" data-id="${b.id}">Modifier</button><button class="btn sm ghost" data-act="unfinishBook" data-id="${b.id}">Rouvrir</button></div></div>`).join('')}</div>`) : ''}
+   ${fold('jsag', 'JOURNAL SAGESSE', `<div class="win flat">${journal('sag', snap)}</div>`)}`;
 }
 
 function viewStrategie(snap){
@@ -1080,8 +1083,8 @@ function viewStrategie(snap){
      <div class="row"><input class="mid" type="number" inputmode="numeric" placeholder="nouvel Elo" data-in="elo"><button class="btn sm" data-act="elo">Mettre à jour</button></div></div>
    <div class="win flat row"><div class="grow"><div class="qt">Puzzles aujourd'hui</div><div class="muted small">${puzT*10} puzzles · +${RULES.puzzles} XP par série de 10</div></div>
      <button class="btn sm pri" data-act="puz">+10</button>${puzT ? `<button class="btn sm ghost" data-act="unpuz">−</button>` : ''}</div>
-   ${hist.length ? `<div class="sec">Historique Elo</div><div class="win flat log">${hist.map(e => `<div><span class="d">${shortDate(e.date)}</span><span class="grow num">${e.v}</span></div>`).join('')}</div>` : ''}
-   <div class="sec">Journal Stratégie</div><div class="win flat">${journal('str', snap)}</div>`;
+   ${hist.length ? fold('elo', 'HISTORIQUE ELO', `<div class="win flat log">${hist.map(e => `<div><span class="d">${shortDate(e.date)}</span><span class="grow num">${e.v}</span></div>`).join('')}</div>`) : ''}
+   ${fold('jstr', 'JOURNAL STRATÉGIE', `<div class="win flat">${journal('str', snap)}</div>`)}`;
 }
 
 const kgFmt = v => String(Math.round(v*10)/10).replace('.', ',');
@@ -1109,8 +1112,7 @@ function viewVitalite(snap){
      return `<div class="win"><div class="qt">Poids du jour</div>
      <div class="row"><input class="mid" type="number" inputmode="decimal" step="0.1" min="0" placeholder="kg" value="${pt ?? ''}" data-in="poids"><span class="muted">kg</span></div>
      <div class="muted small">${pi ? `Dernier : ${kgFmt(pi.kg)} kg (${pi.date === t ? "aujourd'hui" : shortDate(pi.date)})${ev ? ' · ' + ev : ''}` : 'Pas encore de poids saisi. Pour le suivi seulement, sans XP.'}</div></div>`; })()}
-   <div class="sec">7 derniers jours</div>
-   <div class="win flat log">${days.map(d => { const v = S.kcal[d], g = (S.grade || {})[d]; return `<div><span class="d">${shortDate(d)}</span><span class="grow">${v ? v+' kcal' : '<span class="muted">—</span>'}</span><span class="muted">${(S.poids || {})[d] ? kgFmt(S.poids[d]) + ' kg' : ''}</span><span class="xp">${g ? g+' '+emo(g) : ''}</span></div>`; }).join('')}</div>
+   ${fold('7j', '7 DERNIERS JOURS', `<div class="win flat log">${days.map(d => { const v = S.kcal[d], g = (S.grade || {})[d]; return `<div><span class="d">${shortDate(d)}</span><span class="grow">${v ? v+' kcal' : '<span class="muted">—</span>'}</span><span class="muted">${(S.poids || {})[d] ? kgFmt(S.poids[d]) + ' kg' : ''}</span><span class="xp">${g ? g+' '+emo(g) : ''}</span></div>`; }).join('')}</div>`)}
    <div class="muted small">Oublié de noter hier ? Ouvre « Sauvegarde et réglages » : la saisie d'hier y est possible.</div>`;
 }
 
@@ -1136,7 +1138,7 @@ function viewReglages(){
      Aucune pénalité. Après ${RULES.absenceRetour} jours sans rien, l'XP du jour de reprise compte double.</div></div>
    <div class="win flat col"><div class="qt">Crédits de la carte</div><div class="muted small">Données © les contributeurs d'OpenStreetMap (licence ODbL), tuiles OpenFreeMap, affichage MapLibre. Sons : Kenney (CC0).</div></div>
    <button class="btn danger" data-act="reset">Tout effacer</button>
-   <div class="muted small center">Life RPG · prototype v2.11.2</div>`;
+   <div class="muted small center">Life RPG · prototype v2.12</div>`;
 }
 
 /* ================= v2.2 : la Map, les missions, les breloques, l'or et le marché ================= */
@@ -1949,6 +1951,9 @@ const ACTS = {
   delPages(el){ const p = S.pages.find(p => p.id === el.dataset.id); if (p && sure(el, `Supprimer ces ${p.n} pages et leur XP ?`)) S.pages = S.pages.filter(x => x !== p); },
   addBook(){ const title = val('btitle'); if (!title) return toast('Titre ?'); S.books.push({id:uid(), title, total: parseInt(val('btotal')) || 0, done:null}); },
   editBook(el){ editingBook = el.dataset.id || null; },
+  linkEdit(el){ editingLink = el.dataset.id || null; },
+  linkSave(el){ const c = S.courses.find(x => x.id === el.dataset.id); if (!c) return; const u = val('curl-' + c.id);
+    c.url = u && !/^[a-z][a-z0-9+.-]*:/i.test(u) ? 'https://' + u : u; editingLink = null; toast(u ? 'Lien enregistré' : 'Lien retiré'); },
   saveBook(el){ const b = S.books.find(b => b.id === el.dataset.id); if (!b) return;
     const title = val('ebt-' + b.id); if (!title) return toast('Titre ?');
     b.title = title; b.total = parseInt(val('ebp-' + b.id)) || 0; editingBook = null; toast('Livre modifié'); },

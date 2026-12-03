@@ -432,3 +432,9 @@ html,body,button,a,input,textarea,select,.btn,.fab,.maplibregl-ctrl button{touch
 .dec-th{flex:none;width:48px;height:36px;display:grid;place-items:center;background:#3a2c22;border:2px solid #1a1222;image-rendering:pixelated;image-rendering:crisp-edges;object-fit:cover;box-sizing:border-box}
 .dec-ville{font-family:'Medieval',Georgia,serif;font-size:18px;color:var(--accent);margin-top:6px;border-bottom:1px solid rgba(217,163,90,.4)}
 .dec-none{display:grid;place-items:center;background:#3a2c22}
+/* v2.12 : liste « Mes livres » */
+.book-row{position:relative;display:flex;flex-direction:column;gap:4px;padding:8px 0;border-bottom:1px solid rgba(217,163,90,.15)}
+.book-row:last-child{border-bottom:0}
+.bk-sub{padding-left:26px;gap:6px}
+.bk-mk{flex:none;width:18px;text-align:center;color:var(--muted)}
+.bk-mk.ok{color:var(--vit);font-weight:bold}
