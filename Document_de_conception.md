@@ -170,3 +170,9 @@
 - La fenêtre suit l'heure : aube, jour, crépuscule, nuit.
 - **Pluie** : 4 à 10 jours par mois, tirés de la date (même résultat toute la journée). Ces jours-là, pluie fine animée en fond de l'appli (derrière les fenêtres, ~20 images/s, coupée quand l'appli est cachée) et sur la vitre de la cabane.
 - Code : `cabin3D(canvas, mood, {items, rain})` et `isRainy(date)` dans monde.js ; `viewCabane`, `drawCab3d`, `drawRain` dans app.js. L'ancien `cabinInterior` n'est plus utilisé.
+
+## v2.15 — Cabane en vue de dessus
+- Choix de Boss : la cabane passe en **vue de dessus** (maquette 2), sans style lofi, sans personnage au centre. `cabinTop()` remplace `cabin3D()` (gardé dans monde.js, inutilisé).
+- Mur du haut vu de face : fenêtre (aube, jour, crépuscule, nuit ; gouttes les jours de pluie), rideaux, deux appliques à bougies. Lit en haut à gauche avec table de chevet et bougie, bureau en haut à droite (livre ouvert, encrier, bougie, tasse, herbes) avec sa chaise, tapis rayé au centre, paillasson et lanterne près de la porte en bas.
+- La nuit, la pièce s'assombrit et les bougies éclairent ; aube et crépuscule teintent la lumière.
+- Le bandeau « Ta cabane » est un bandeau plein en haut ; la pièce commence dessous. Grand espace libre en bas pour les futurs meubles.

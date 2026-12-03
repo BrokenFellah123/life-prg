@@ -916,15 +916,16 @@ let cab3dCache = null;
 function drawCab3d(snap){
   const box = document.querySelector('.cab3d'), cv = document.getElementById('cab3d'); if (!box || !cv) return;
   const nav = document.getElementById('tabs'); box.style.bottom = Math.max(0, innerHeight - nav.getBoundingClientRect().top) + 'px';
-  const bw = box.clientWidth, bh = box.clientHeight, W = 188, H = Math.max(240, Math.round(W * bh / bw));
+  const top = box.querySelector('.cab-hd').offsetHeight, bw = box.clientWidth, bh = box.clientHeight - top, W = 188, H = Math.max(240, Math.round(W * bh / bw));
+  cv.style.top = top + 'px'; cv.style.height = bh + 'px';
   const mood = skyMood(), d = today(), rain = isRainy(d), items = Object.assign(decoItems(), cabItems(snap.perso));
   const key = [W, H, mood, rain, JSON.stringify(items)].join('|');
-  if (!cab3dCache || cab3dCache.key !== key){ const c = document.createElement('canvas'); c.width = W; c.height = H; cab3dCache = {key, c, hits: cabin3D(c, mood, {items, rain, t: d})}; }
+  if (!cab3dCache || cab3dCache.key !== key){ const c = document.createElement('canvas'); c.width = W; c.height = H; cab3dCache = {key, c, hits: cabinTop(c, mood, {items, rain, t: d})}; }
   cv.width = W; cv.height = H; cv.getContext('2d').drawImage(cab3dCache.c, 0, 0);
   const sx = bw / W, sy = bh / H, h = cab3dCache.hits;
-  box.querySelectorAll('.cab-zone').forEach(z => { const r = h[z.dataset.pos]; Object.assign(z.style, {left: r[0] * sx + 'px', top: r[1] * sy + 'px', width: (r[2] - r[0]) * sx + 'px', height: (r[3] - r[1]) * sy + 'px'}); });
-  box.querySelectorAll('[data-tag]').forEach(t => { const p = h[t.dataset.tag + 'Tag']; t.style.left = p[0] * sx + 'px'; t.style.top = p[1] * sy + 'px'; });
-  const rc = box.querySelector('.cab-rain'); if (rain && rc){ const w = h.win; rc.hidden = false; Object.assign(rc.style, {left: w[0] * sx + 'px', top: w[1] * sy + 'px', width: (w[2] - w[0]) * sx + 'px', height: (w[3] - w[1]) * sy + 'px'});
+  box.querySelectorAll('.cab-zone').forEach(z => { const r = h[z.dataset.pos]; Object.assign(z.style, {left: r[0] * sx + 'px', top: top + r[1] * sy + 'px', width: (r[2] - r[0]) * sx + 'px', height: (r[3] - r[1]) * sy + 'px'}); });
+  box.querySelectorAll('[data-tag]').forEach(t => { const p = h[t.dataset.tag + 'Tag']; t.style.left = p[0] * sx + 'px'; t.style.top = top + p[1] * sy + 'px'; });
+  const rc = box.querySelector('.cab-rain'); if (rain && rc){ const w = h.win; rc.hidden = false; Object.assign(rc.style, {left: w[0] * sx + 'px', top: top + w[1] * sy + 'px', width: (w[2] - w[0]) * sx + 'px', height: (w[3] - w[1]) * sy + 'px'});
     rc.width = Math.round(w[2] - w[0]); rc.height = Math.round(w[3] - w[1]); rainAttach(rc, 1.4, 0); }
 }
 // Pluie sur toute l'appli (en fond, derrière les fenêtres) les jours de pluie
@@ -1169,7 +1170,7 @@ function viewReglages(){
      Aucune pénalité. Après ${RULES.absenceRetour} jours sans rien, l'XP du jour de reprise compte double.</div></div>
    <div class="win flat col"><div class="qt">Crédits de la carte</div><div class="muted small">Données © les contributeurs d'OpenStreetMap (licence ODbL), tuiles OpenFreeMap, affichage MapLibre. Sons : Kenney (CC0).</div></div>
    <button class="btn danger" data-act="reset">Tout effacer</button>
-   <div class="muted small center">Life RPG · prototype v2.14</div>`;
+   <div class="muted small center">Life RPG · prototype v2.15</div>`;
 }
 
 /* ================= v2.2 : la Map, les missions, les breloques, l'or et le marché ================= */

@@ -970,6 +970,105 @@ function mapScene(canvas, mood){
     ctx.fillStyle = 'rgba(10,10,40,.14)'; ctx.fillRect(0, 0, W, H); }
 }
 
+/* Cabane vue de dessus (v2.15) : style lofi médiéval, 188 × H. Même interface que cabin3D. */
+function cabinTop(canvas, mood, opts = {}){
+  const it = opts.items || {lit: true, bureau: true};
+  const W = canvas.width, H = canvas.height, ctx = canvas.getContext('2d'), night = mood === 'nuit', r = seeded('cabtop');
+  const WT = 46, SW = 9, BW = 10;   // mur du haut (vu de face), murs latéraux et mur du bas (vus de dessus)
+  const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+  const DESK = [112, WT + 2, 70, 30], BED = [14, WT, 46, 84];
+  const L = [[30, 24, night ? .7 : .15, 44], [158, 24, night ? .7 : .15, 44]];   // appliques
+  if (it.bureau) L.push([166, WT + 12, night ? .8 : .15, 46]);
+  if (it.lit) L.push([76, WT + 12, night ? .5 : .1, 36]);
+  if (mood === 'jour' && !opts.rain) L.push([94, WT + 40, .15, 46]);   // soleil de la fenêtre au sol
+  const lightAt = (x, y) => { let l = night ? .5 : mood === 'jour' ? .95 : .78; for (const [lx, ly, s, rad] of L){ const d = ((x - lx) ** 2 + (y - ly) ** 2) / (rad * rad); l += s * Math.exp(-d * 2); } return Math.min(1.55, l); };
+  const TINT = {jour: [1, 1, 1], aube: [1.04, .9, .9], crep: [1.06, .88, .8], nuit: [.78, .74, .92]}[mood] || [1, 1, 1];
+  const grade = (c, l) => c.map((x, j) => x * l * TINT[j]);
+  const lit = (c, x, y, k = 1) => '#' + grade(rgb(c), lightAt(x, y) * k).map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+  const R = (x, y, w, h, c, k = 1) => { for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) px(ctx, x + xx, y + yy, 1, 1, lit(c, x + xx, y + yy, k)); };
+  // ---- sol et murs, pixel par pixel ----
+  const img = ctx.createImageData(W, H), D = img.data;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++){
+    let c, k = 1;
+    if (y < WT){ const j = Math.floor(y / 8), v = (y % 8) / 8, base = rgb(hash(j * 7) < .5 ? '#a8703e' : '#9a6436');   // rondins du mur du haut
+      let f = .6 + .5 * Math.sin(Math.PI * Math.min(1, v * 1.05)) ** .6; if (v < .12) f = .32; f *= .93 + .08 * Math.sin(x * .37 + j * 3) + .04 * Math.sin(x * 1.3 + j);
+      if (y < 5) f *= .55; c = base.map(q => q * f); k = .9; }
+    else if (x < SW || x >= W - SW || (y >= H - BW && Math.abs(x - W / 2) > 15)){ const e = x < SW ? x : x >= W - SW ? W - 1 - x : H - 1 - y, n = x < SW || x >= W - SW ? y : x;
+      const base = rgb('#6e4220'); let f = .7 + .2 * Math.sin(n * .5) + (e === (x < SW || x >= W - SW ? SW : BW) - 1 ? .3 : 0); if (Math.floor(n / 9) % 2 && e > 2) f *= .9; c = base.map(q => q * f); k = .85; }
+    else if (y >= H - BW){ c = rgb('#3a2a24'); k = .7; }   // seuil de la porte
+    else { const i = Math.floor((x - SW) / 11), u = ((x - SW) % 11) / 11, yy = y + hash(i) * 60, seg = Math.floor(yy / 52), base = rgb(['#b07a44','#a06a3a','#b8844c','#9a6436'][Math.floor(hash(i * 3 + seg) * 4)]);
+      let f = 1 + .06 * Math.sin(y * .9 + i * 5) + .05 * Math.sin(y * 2.3 + i); if (u < .09) f = .5; if (yy % 52 < 1) f = .55; if (y < WT + 3) f *= .7 + (y - WT) * .1; c = base.map(q => q * f); }
+    const v = grade(c, lightAt(x, y) * k), n = 0, i = (y * W + x) * 4; for (let j = 0; j < 3; j++) D[i + j] = Math.max(0, Math.min(255, v[j] + n)); D[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  px(ctx, SW, WT, W - 2 * SW, 2, 'rgba(20,10,20,.45)');   // ombre au pied du mur
+  const glow = (x, y, rad, a) => { const g = ctx.createRadialGradient(x, y, 0, x, y, rad); g.addColorStop(0, `rgba(255,200,110,${a})`); g.addColorStop(1, 'rgba(255,200,110,0)'); ctx.fillStyle = g; ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2); };
+  const shadow = (x, y, w, h) => { ctx.fillStyle = 'rgba(30,14,24,.28)'; ctx.fillRect(x + 2, y + 2, w, h); };
+  const flame = (x, y, big) => { px(ctx, x, y - 3, 1, 3, '#ffd23f'); px(ctx, x - 1, y - 2, 3, 2, '#ff9a3a'); px(ctx, x, y - 2, 1, 1, '#fff2b0'); glow(x + .5, y - 2, big ? (night ? 30 : 20) : (night ? 22 : 14), night ? .4 : .22); };
+  // ---- fenêtre dans le mur du haut ----
+  const wx = 76, wy = 8, ww = 36, wh = 28;
+  px(ctx, wx - 3, wy - 3, ww + 6, wh + 6, lit('#3a2210', wx, wy));
+  const sc = document.createElement('canvas'); sc.width = ww; sc.height = wh; const s2 = sc.getContext('2d'), N = tintOf(mood);
+  fSky(s2, ww, wh, mood, seeded('fentop'), c => c, true); fRidge(s2, ww, wh - 7, wh - 18, 8, seeded('frtop'), '#7a88b0', '#a0acd0', N, true);
+  for (let y = wh - 8; y < wh; y++) px(s2, 0, y, ww, 1, N(mix('#7cc060', '#3f7a2e', (y - wh + 8) / 8))); fPine(s2, 8, wh - 3, 9, '#2f6b3a', N); fPine(s2, 29, wh - 3, 7, '#2f6b3a', N);
+  if (opts.rain){ s2.fillStyle = 'rgba(70,80,110,.35)'; s2.fillRect(0, 0, ww, wh); const rr = seeded('pluie' + (opts.t || 0)); for (let i = 0; i < ww * wh / 30; i++){ const x = Math.floor(rr() * ww), y = Math.floor(rr() * wh); for (let k = 0; k < 3; k++) px(s2, x - Math.floor(k / 2), y + k, 1, 1, 'rgba(200,215,240,.55)'); } }
+  ctx.drawImage(sc, wx, wy); px(ctx, wx + ww / 2 - 1, wy, 2, wh, '#4a2c16'); px(ctx, wx, wy + wh / 2 - 1, ww, 2, '#4a2c16');
+  ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(wx + 2, wy + 2, 5, 3);
+  R(wx - 6, wy + wh + 2, ww + 12, 4, '#8a5630'); R(wx - 6, wy + wh + 2, ww + 12, 1, '#b07a44');   // rebord
+  R(wx + ww - 8, wy + wh - 3, 6, 5, '#c8693a'); px(ctx, wx + ww - 8, wy + wh - 7, 2, 2, '#d84a6a'); px(ctx, wx + ww - 5, wy + wh - 8, 2, 2, '#ffd23f'); px(ctx, wx + ww - 6, wy + wh - 5, 1, 2, '#3f8a3a');
+  for (const cx of [wx - 9, wx + ww + 3]) for (let i = 0; i < 6; i++) R(cx + i, wy - 4, 1, wh + 6 - (i % 2), i % 3 === 0 ? '#7a1e26' : i % 3 === 1 ? '#a8323a' : '#c8424a');   // rideaux
+  R(wx - 12, wy - 6, ww + 24, 2, '#3a2210');
+  // tache de soleil au sol
+  if (!night && !opts.rain){ ctx.fillStyle = 'rgba(255,236,170,.13)'; ctx.beginPath(); ctx.moveTo(wx, WT); ctx.lineTo(wx + ww, WT); ctx.lineTo(wx + ww + 10, WT + 48); ctx.lineTo(wx + 6, WT + 48); ctx.fill();
+    for (let i = 0; i < 12; i++) px(ctx, wx + Math.floor(r() * (ww + 8)), WT + Math.floor(r() * 46), 1, 1, 'rgba(255,246,210,.7)'); }
+  // ---- appliques murales à bougies ----
+  for (const x of [30, 158]){ R(x - 3, 14, 7, 12, '#3a2a24'); R(x - 4, 24, 9, 2, '#8a7a5a'); R(x - 1, 17, 3, 7, '#f3ecd8'); flame(x, 17, true); }
+  // ---- tableau au-dessus du lit (si acheté) ----
+  if (it.tableau){ R(46, 7, 24, 18, '#8a6420'); const pc = document.createElement('canvas'); pc.width = 20; pc.height = 14; const p2 = pc.getContext('2d'), rr = seeded('tableau');
+    fSky(p2, 20, 14, 'crep', rr, c => c, false); fRidge(p2, 20, 11, 2, 6, rr, '#7a6a98', '#a898c0', c => c, true); px(p2, 0, 11, 20, 3, '#5a8a4a'); ctx.globalAlpha = .9; ctx.drawImage(pc, 48, 9); ctx.globalAlpha = 1; }
+  // ---- tapis (si acheté) ----
+  const RC = [94, Math.round(WT + (H - WT) * .52)];
+  if (!it.tapis) for (let y = -20; y <= 20; y++) for (let x = -28; x <= 28; x++) px(ctx, RC[0] + x, RC[1] + y, 1, 1, lit(Math.abs(y) === 20 || Math.abs(x) === 28 ? '#d9a35a' : (y + 20) % 6 < 1 ? '#d9a35a' : (y + 20) % 2 ? '#a8462e' : '#8a3a2a', RC[0] + x, RC[1] + y));
+  if (it.tapis) for (let y = -20; y <= 20; y++) for (let x = -34; x <= 34; x++){ const d = Math.hypot(x / 34, y / 20); if (d > 1) continue; const ring = Math.floor(d * 7); px(ctx, RC[0] + x, RC[1] + y, 1, 1, lit(d > .93 ? '#e8d0a0' : ['#a8462e', '#d8a050', '#7a5a8a', '#c8704a'][ring % 4], RC[0] + x, RC[1] + y)); }
+  // ---- lit (contre le mur du haut, à gauche) ----
+  if (it.lit){ const [x, y, w, h] = BED; shadow(x, y, w, h + 4);
+    R(x, y - 6, w, 8, '#5a3418'); R(x, y - 6, w, 2, '#8a5630');            // tête de lit
+    R(x, y, w, h, '#4a2c16'); R(x + 2, y + 2, w - 4, h - 4, '#f3ecd8');    // cadre, drap
+    R(x + 5, y + 4, w - 10, 12, '#fff7e6'); R(x + 5, y + 14, w - 10, 2, '#d8cfc0');   // oreiller
+    R(x + 9, y + 6, 14, 7, '#d8a050'); R(x + 9, y + 6, 14, 1, '#e8b868');   // coussin
+    for (let yy = 0; yy < h - 24; yy++) for (let xx = 0; xx < w - 2; xx++){ const ch = (Math.floor(xx / 6) + Math.floor(yy / 6)) % 2; px(ctx, x + 1 + xx, y + 20 + yy, 1, 1, lit(yy < 2 ? '#e85a62' : ch ? '#b8323a' : '#8a2228', x + xx, y + 20 + yy)); }
+    R(x + 1, y + 20, w - 2, 2, '#f3ecd8'); R(x + 2, y + h - 18, w - 4, 6, '#e8d8b0'); R(x + 2, y + h - 18, w - 4, 1, '#f3e4c0');   // drap rabattu, plaid plié
+    R(x, y + h, w, 4, '#3a2210');                                          // pied de lit
+    R(x + w + 3, y + 8, 12, 12, '#6e4220'); R(x + w + 3, y + 8, 12, 2, '#9a6234');   // table de chevet
+    R(x + w + 6, y + 12, 6, 2, '#8a8a96'); R(x + w + 8, y + 9, 2, 4, '#f3ecd8'); flame(x + w + 8, y + 9, false); }
+  // ---- bureau (contre le mur du haut, à droite) ----
+  if (it.bureau){ const [x, y, w, h] = DESK; shadow(x, y, w, h + 4);
+    R(x, y, w, h, '#9a6234'); for (let i = 0; i < h; i += 6) R(x, y + i, w, 1, '#8a5630'); R(x, y, w, 1, '#b07a44'); R(x, y + h, w, 4, '#5a3418');   // plateau, chant
+    R(x + 18, y + 6, 28, 16, '#f6ead0'); R(x + 31, y + 6, 2, 16, '#a89070');   // livre ouvert
+    for (let l = 0; l < 5; l++){ R(x + 20, y + 9 + l * 3, 9 - (l % 2) * 2, 1, '#6a5a60'); R(x + 35, y + 9 + l * 3, 8 - (l % 3), 1, '#6a5a60'); }
+    R(x + 50, y + 6, 6, 6, '#1a1a2a'); px(ctx, x + 51, y + 7, 2, 2, '#3a3a52'); for (let i = 0; i < 9; i++) px(ctx, x + 53 + i, y + 7 - Math.round(i * .6) + 6, 1, 1, '#f3ecd8');   // encrier, plume
+    R(x + 58, y + 4, 8, 8, '#8a8a96'); R(x + 60, y + 6, 4, 4, '#f3ecd8'); flame(x + 62, y + 6, true);                       // bougie
+    R(x + 4, y + 4, 10, 12, '#2f5a8a'); R(x + 5, y + 5, 8, 10, '#8a2228'); R(x + 6, y + 6, 6, 8, '#3f7a4a');                  // pile de livres
+    R(x + 5, y + 20, 8, 7, '#e8dcc8'); R(x + 6, y + 21, 6, 5, '#5a3a28'); R(x + 13, y + 22, 2, 3, '#c8b8a0');                 // tasse
+    for (let k = 0; k < 2; k++) for (let j = 0; j < 9; j++) px(ctx, x + 8 + k * 2 + Math.round(Math.sin(j * .7 + k * 2)), y + 19 - j, 1, 1, `rgba(245,240,235,${.5 - j * .05})`);
+    R(x + 50, y + 18, 7, 7, '#b8704a'); for (let k = 0; k < 5; k++) px(ctx, x + 51 + k, y + 16 - (k % 2), 1, 3, k % 2 ? '#6a9a50' : '#4f8a3e');   // herbes
+    const cy = y + h + 8; shadow(x + 24, cy, 20, 16); R(x + 24, cy, 20, 16, '#7a4a24'); R(x + 24, cy, 20, 2, '#a8703e'); R(x + 24, cy + 14, 20, 2, '#4a2c16'); }   // chaise
+  // ---- plante (si achetée) dans le coin en bas à gauche ----
+  if (it.plante){ const x = 24, y = H - BW - 22, rr = seeded('monstera'); shadow(x - 7, y - 7, 15, 15); disc(ctx, x, y, 7, lit('#b8704a', x, y)); disc(ctx, x, y, 5, lit('#4a3020', x, y));
+    for (let k = 0; k < 9; k++){ const a = k * .7 + rr() * .3, d = 6 + rr() * 9; disc(ctx, Math.round(x + Math.cos(a) * d), Math.round(y + Math.sin(a) * d), 4, lit(k % 2 ? '#4f8a3e' : '#5f9a48', x, y)); px(ctx, Math.round(x + Math.cos(a) * d) - 1, Math.round(y + Math.sin(a) * d) - 2, 2, 1, lit('#8ac070', x, y)); } }
+  // ---- chat (si acheté) : sur le tapis, sinon au pied du lit ----
+  if (it.chat){ const [x, y] = it.lit ? [BED[0] + 14, BED[1] + BED[3] - 30] : [BED[0] + 14, BED[1] + 30];
+    disc(ctx, x + 6, y + 5, 6, '#d8783a'); disc(ctx, x + 6, y + 4, 4, '#e8985a'); disc(ctx, x + 12, y + 2, 3, '#d8783a'); px(ctx, x + 11, y - 2, 2, 2, '#d8783a'); px(ctx, x + 14, y - 2, 2, 2, '#d8783a');
+    for (let i = 0; i < 6; i++) px(ctx, x - 1 + i, y + 9 + Math.round(Math.sin(i) * .6), 1, 2, '#c8682a'); for (let i = 0; i < 3; i++) px(ctx, x + 3 + i * 3, y + 2, 1, 5, '#b8582a');
+    for (let i = 0; i < 3; i++) px(ctx, x + 16 + i * 2, y - 5 - i * 3, 2, 1, 'rgba(255,246,220,.7)'); }
+  // ---- lanterne posée au sol près de la porte, paillasson ----
+  { const x = W / 2 + 22, y = H - BW - 12; R(x - 3, y - 3, 7, 7, '#2a2430'); R(x - 2, y - 2, 5, 5, '#ffd27a', 1.2); glow(x + .5, y + .5, night ? 26 : 14, night ? .35 : .18);
+    R(W / 2 - 13, H - BW - 6, 26, 6, '#8a6a3a'); for (let i = 0; i < 26; i += 3) R(W / 2 - 13 + i, H - BW - 6, 1, 6, '#6a4a2a'); }
+  if (opts.rain && !night){ ctx.fillStyle = 'rgba(40,50,80,.12)'; ctx.fillRect(0, 0, W, H); }
+  const [bx, by, bw, bh] = BED, [dx, dy, dw, dh] = DESK;
+  return {bed: [bx - 2, by - 8, bx + bw + 16, by + bh + 6], desk: [dx - 2, dy - 2, dx + dw + 2, dy + dh + 26], bedTag: [bx + bw / 2, by + 30], deskTag: [dx + dw / 2, dy + dh + 6], win: [wx, wy, wx + ww, wy + wh]};
+}
 /* ---- Pluie (v2.14) : 4 à 10 jours de pluie par mois, tirés de la date (stables toute la journée) ---- */
 function rainDays(ym){
   const r = seeded('pluie-' + ym), [y, m] = ym.split('-').map(Number), nd = new Date(y, m, 0).getDate(), n = 4 + Math.floor(r() * 7), pool = Array.from({length: nd}, (_, i) => i + 1), out = new Set();
