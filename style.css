@@ -443,3 +443,7 @@ html,body,button,a,input,textarea,select,.btn,.fab,.maplibregl-ctrl button{touch
 #fold-carte > .col{margin-top:6px !important;gap:6px !important}
 #fold-carte .vue-tabs button{font-size:7px;letter-spacing:-.02em}
 .coll .stack{position:absolute;right:1px;bottom:0;font-family:var(--fd);font-size:7px;line-height:1;font-weight:normal;color:#fff7e6;text-shadow:1px 0 0 #120c18,-1px 0 0 #120c18,0 1px 0 #120c18,0 -1px 0 #120c18,1px 1px 0 #120c18;pointer-events:none}
+.add-ch{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 4px !important;white-space:normal !important}
+.add-ch svg{width:40px;height:auto}
+.scroll-p{font-family:'Medieval',Georgia,serif;font-size:11px;line-height:1;color:#7a4a24;text-align:center}
+.pin-dlg .pays-in{margin-top:-4px}

@@ -1139,7 +1139,7 @@ function viewReglages(){
      Aucune pénalité. Après ${RULES.absenceRetour} jours sans rien, l'XP du jour de reprise compte double.</div></div>
    <div class="win flat col"><div class="qt">Crédits de la carte</div><div class="muted small">Données © les contributeurs d'OpenStreetMap (licence ODbL), tuiles OpenFreeMap, affichage MapLibre. Sons : Kenney (CC0).</div></div>
    <button class="btn danger" data-act="reset">Tout effacer</button>
-   <div class="muted small center">Life RPG · prototype v2.12.1</div>`;
+   <div class="muted small center">Life RPG · prototype v2.12.2</div>`;
 }
 
 /* ================= v2.2 : la Map, les missions, les breloques, l'or et le marché ================= */
@@ -1284,13 +1284,19 @@ function viewMap(snap){
     <div class="muted small">Les silhouettes sombres restent à trouver. Il paraît qu'un coffre au trésor dort quelque part…</div></div>`);
   if (S.mapVilles !== undefined){ if (S.mapVilles) S.mapVue = 'villes'; delete S.mapVilles; }
   const vue = S.mapVue || 'etab';
-  const pins = (S.pins || []).slice().sort((a, b) => (a.type === 'maison' ? -1 : 0) - (b.type === 'maison' ? -1 : 0) || a.name.localeCompare(b.name));
+  const pins = (S.pins || []).filter(p => p.type !== 'ville').sort((a, b) => (a.type === 'maison' ? -1 : 0) - (b.type === 'maison' ? -1 : 0) || a.name.localeCompare(b.name));
   const geoHelp = geoErr === 'refus' ? `<div class="win flat col"><div class="qt">Autoriser ta position (Safari)</div><div class="muted small">1. Dans Safari, touche « aA » à gauche de l'adresse › Réglages du site web › Position › Autoriser.<br>2. Réglages de l'iPhone › Safari › Position (tout en bas, « Réglages des sites web ») › Demander ou Autoriser.<br>3. Réglages › Confidentialité et sécurité › Service de localisation : activé, et « Sites web Safari » sur « Lorsque l'app est active ».<br>Puis recharge la page et touche « ◎ Moi ».</div></div>` : '';
   const geoLine = S.geoOn ? `<div class="row small" style="gap:8px;margin-top:6px"><span class="grow muted">Position suivie pendant que la carte est ouverte.</span><button class="btn sm ghost" data-act="geoOff">Couper</button></div>` : '';
-  const lieux = fold('lieux', `TES ÉTABLISSEMENTS · ${pins.length}`, `<div class="win flat">${pins.length ? pins.map(p => { const t = PT[p.type] || PT.autre;
+  const lieux = fold('lieux', `ÉTABLISSEMENTS · ${pins.length}`, `<div class="win flat">${pins.length ? pins.map(p => { const t = PT[p.type] || PT.autre;
       return `<div class="row shop-row">${pix(t.g, 3)}<div class="grow col"><span class="name">${esc(p.name)}</span><span class="muted small">${esc(t.name)}</span></div>
         ${p.type === 'maison' ? '<a class="btn sm pri cab-link" href="#cabane">Entrer</a>' : ''}<button class="btn sm" data-act="pinGo" data-id="${p.id}">Voir</button></div>`; }).join('')
     : `<div class="muted small">Ta carte est vide : seulement les rues. Touche « + Lieu » sur la carte, bouge la carte sous l'épingle, puis « ✓ Valider ici ». Commence par épingler ta cabane là où tu habites : elle mène à l'intérieur de ta cabane, au marché et aux missions.</div>`}${geoLine}</div>`);
+  const villes = (S.pins || []).filter(p => p.type === 'ville').sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  const vrow = p => `<div class="row shop-row">${pix(PT.ville.g, 2.6)}<span class="grow name">${esc(p.name)}</span><button class="btn sm ghost" data-act="pinEdit" data-id="${p.id}">Modifier</button><button class="btn sm" data-act="pinGo" data-id="${p.id}">Voir</button></div>`;
+  const PG = {}; villes.forEach(v => (PG[v.pays || ''] = PG[v.pays || ''] || []).push(v));
+  const pk = Object.keys(PG).sort((a, b) => !a - !b || a.localeCompare(b, 'fr')), np = pk.filter(Boolean).length;
+  const villesL = fold('villesl', `PAYS ET VILLES · ${np} PAYS · ${villes.length} VILLE${villes.length > 1 ? 'S' : ''}`, `<div class="win flat">${villes.length ? pk.map(k => `<div class="dec-ville">${k ? esc(k) : 'Pays à préciser'}</div>${k ? '' : '<div class="muted small">Touche « Modifier » pour indiquer le pays de ces villes.</div>'}${PG[k].map(vrow).join('')}`).join('')
+    : '<div class="muted small">Aucune ville. Touche « + Lieu » sur la carte, puis « Une ville ».</div>'}</div>`);
   return `<div class="row"><div class="grow"><div class="ttl big">La carte</div><div class="muted small">${pinMode ? 'Bouge la carte sous l\'épingle, puis valide' : 'Tes rues, tes lieux.'}</div></div>
       <div class="col" style="align-items:flex-end;gap:2px"><span class="ttl">${orTxt(S.gold)}</span><span class="muted small">${nBag} breloque${nBag > 1 ? 's' : ''} dans le sac</span></div></div>
     ${fold('carte', 'LA CARTE', `<div class="vue-tabs">${[['etab', 'Établissements'], ['villes', 'Villes'], ['decouv', 'Découvertes']].map(([k, l]) => `<button class="${vue === k ? 'on' : ''}" data-act="vue" data-v="${k}">${l}</button>`).join('')}</div>
@@ -1300,7 +1306,7 @@ function viewMap(snap){
         : `<button class="fab ${mePos ? '' : 'pri'}" data-act="geo">◎ Moi</button><button class="fab pri" data-act="pinAdd">+ Lieu</button>`}</div></div>`)}
 <!--/tete-->
     <div class="row" style="gap:8px"><a class="btn grow cab-link" href="#cabane" style="text-align:center;text-decoration:none">Ta cabane</a><a class="btn grow" href="#marche" style="text-align:center;text-decoration:none">Le marché</a></div>
-    ${geoHelp}${vue === 'decouv' ? carnet() : ''}<div class="sec" id="mis-sec">Mission du jour</div>${mis}${vue === 'decouv' ? '' : lieux}${hist}${coll}`;
+    ${geoHelp}${vue === 'decouv' ? carnet() : ''}<div class="sec" id="mis-sec">Mission du jour</div>${mis}${vue === 'decouv' ? '' : vue === 'villes' ? villesL + lieux : lieux + villesL}${hist}${coll}`;
 }
 // Carnet d'exploration : chaque découverte est rangée sous le parchemin de ville le plus proche (≤ 10 km)
 function carnet(){
@@ -1438,7 +1444,7 @@ function inView(el, pad){
 }
 const pinEl = p => { const d = document.createElement('div'); d.className = 'pin-box';
   if (p.type === 'ville'){   // v2.9 : parchemin fermé ; un toucher le déroule et montre le nom de la ville
-    d.innerHTML = `<div class="pin ville"><div class="scroll-o"><div class="scroll-in"><span class="scroll-n">${esc(p.name)}</span><button class="scroll-more" data-scroll="more" aria-label="Options">${ICO(ICO_DOTS)}</button></div>
+    d.innerHTML = `<div class="pin ville"><div class="scroll-o"><div class="scroll-in"><span class="col" style="gap:1px"><span class="scroll-n">${esc(p.name)}</span>${p.pays ? `<span class="scroll-p">${esc(p.pays)}</span>` : ''}</span><button class="scroll-more" data-scroll="more" aria-label="Options">${ICO(ICO_DOTS)}</button></div>
       <div class="ph-menu" hidden><button data-act="pinMove" data-id="${p.id}">Déplacer</button><button data-act="pinEdit" data-id="${p.id}">Modifier</button><button class="dg" data-act="pinDel" data-id="${p.id}">Supprimer</button></div></div>
       <div class="scroll-c">${pix(PT.ville.g, 2.6)}</div></div>`;
     d.addEventListener('click', e => { if (e.target.closest('[data-act]')) return; e.stopPropagation();
@@ -1765,13 +1771,35 @@ function photoView(pinId){
   document.body.appendChild(m);
 }
 // Fenêtre d'ajout / modification d'un établissement : type (icônes) + nom libre
-function pinForm(id, latlng){
-  const p = id ? S.pins.find(x => x.id === id) : null; let type = p ? p.type : (S.pins || []).some(x => x.type === 'maison') ? 'logis' : 'maison';
+// « + Lieu » : d'abord choisir entre une ville (parchemin) et un établissement
+const paysList = () => [...new Set((S.pins || []).filter(p => p.type === 'ville' && p.pays).map(p => p.pays))].sort((a, b) => a.localeCompare(b, 'fr'));
+function pinChoice(){
+  document.querySelector('.modal')?.remove();
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="win dlg pin-dlg"><div class="ttl" style="color:var(--accent)">AJOUTER</div>
+    <div class="pbtns"><button class="btn add-ch" data-c="etab">${pix(PT.autre.g, 2.4)}<span>Un établissement</span></button><button class="btn add-ch" data-c="ville">${pix(PT.ville.g, 2.2)}<span>Une ville</span></button>
+    <button class="btn full no" data-c="x">Annuler</button></div></div>`;
+  m.addEventListener('click', ev => { ev.stopPropagation(); const c = ev.target.closest('[data-c]')?.dataset.c;
+    if (c === 'x' || ev.target === m){ m.remove(); return; } if (!c) return;
+    m.remove(); pinMode = {type: c === 'ville' ? 'ville' : (S.pins || []).some(x => x.type === 'maison') ? 'autre' : 'maison'};
+    S.fold = S.fold || {}; S.fold.carte = true;
+    if (LMAP) LMAP.jumpTo(mePos ? {center: [mePos[1], mePos[0]], zoom: Math.max(LMAP.getZoom(), 17)} : {zoom: Math.max(LMAP.getZoom(), 15)});
+    render(); });
+  document.body.appendChild(m);
+}
+function pinForm(id, latlng, ville){
+  const p = id ? S.pins.find(x => x.id === id) : null; const isV = p ? p.type === 'ville' : !!ville;
+  let type = isV ? 'ville' : p ? p.type : (S.pins || []).some(x => x.type === 'maison') ? 'logis' : 'maison';
   document.querySelector('.modal')?.remove();
   const m = document.createElement('div'); m.className = 'modal';
   const hasCab = (S.pins || []).some(x => x.type === 'maison' && x !== p);   // une seule cabane : la tienne
-  const grid = () => PIN_TYPES.filter(t => !(t.k === 'maison' && hasCab)).map(t => `<button class="ptype ${t.k === type ? 'on' : ''}" data-k="${t.k}" title="${esc(t.name)}">${pix(t.g, 2.4)}<span>${esc(t.name.split(' (')[0])}</span></button>`).join('');
-  m.innerHTML = `<div class="win dlg pin-dlg"><div class="ttl" style="color:var(--accent)">${p ? 'MODIFIER' : 'NOUVEL ÉTABLISSEMENT'}</div>
+  const grid = () => PIN_TYPES.filter(t => t.k !== 'ville' && !(t.k === 'maison' && hasCab)).map(t => `<button class="ptype ${t.k === type ? 'on' : ''}" data-k="${t.k}" title="${esc(t.name)}">${pix(t.g, 2.4)}<span>${esc(t.name.split(' (')[0])}</span></button>`).join('');
+  m.innerHTML = isV ? `<div class="win dlg pin-dlg"><div class="ttl" style="color:var(--accent)">${p ? 'MODIFIER LA VILLE' : 'NOUVELLE VILLE'}</div>
+    <div class="row" style="gap:10px">${pix(PT.ville.g, 3)}<span class="small muted">Elle apparaît en parchemin dans la vue « Villes ».</span></div>
+    <input class="pin-in" maxlength="40" placeholder="Nom de la ville, ex. Lausanne" value="${esc(p ? p.name : '')}">
+    <input class="pays-in" maxlength="40" list="pays-list" placeholder="Pays, ex. Suisse" value="${esc(p && p.pays || '')}"><datalist id="pays-list">${paysList().map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+    <div class="row"><button class="btn no grow">Annuler</button><button class="btn pri grow ok">Enregistrer</button></div></div>`
+  : `<div class="win dlg pin-dlg"><div class="ttl" style="color:var(--accent)">${p ? 'MODIFIER' : 'NOUVEL ÉTABLISSEMENT'}</div>
     <div class="small muted">Type</div><div class="ptypes">${grid()}</div>
     <div class="small muted" id="ptname">${esc(PT[type].name)}</div>
     <input class="pin-in" maxlength="40" placeholder="Nom, ex. Hôpital de la ville" value="${esc(p ? p.name : '')}">
@@ -1782,11 +1810,16 @@ function pinForm(id, latlng){
     if (b){ type = b.dataset.k; m.querySelectorAll('.ptype').forEach(x => x.classList.toggle('on', x === b)); m.querySelector('#ptname').textContent = PT[type].name; return; }
     if (ev.target.closest('.no') || ev.target === m){ m.remove(); return; }
     if (ev.target.closest('.ok')){
-      const name = m.querySelector('.pin-in').value.trim() || PT[type].name.split(' (')[0];
+      let name = m.querySelector('.pin-in').value.trim(), pays = '';
+      if (isV){ if (!name) return toast('Nom de la ville ?');
+        pays = (m.querySelector('.pays-in').value || '').trim().replace(/\s+/g, ' ');
+        if (!pays) return toast('Pays de la ville ?');
+        const same = paysList().find(x => x.toLowerCase() === pays.toLowerCase()); pays = same || pays.charAt(0).toUpperCase() + pays.slice(1); }   // même orthographe que les pays déjà saisis
+      name = name || PT[type].name.split(' (')[0];
       S.pins = S.pins || [];
-      if (p){ p.type = type; p.name = name; } else S.pins.push({id: uid(), type, name, lat: +latlng.lat.toFixed(6), lng: +latlng.lng.toFixed(6), d: today()});
+      if (p){ p.type = type; p.name = name; if (isV) p.pays = pays; } else S.pins.push(Object.assign({id: uid(), type, name, lat: +latlng.lat.toFixed(6), lng: +latlng.lng.toFixed(6), d: today()}, isV ? {pays} : {}));
       S.mapVue = type === 'ville' ? 'villes' : 'etab';   // on montre la vue où le nouveau lieu apparaît
-      m.remove(); toast(p ? 'Établissement modifié' : `${name} ajouté à ta carte`); commit();
+      m.remove(); toast(p ? (isV ? 'Ville modifiée' : 'Établissement modifié') : `${name} ajouté${isV ? 'e' : ''} à ta carte`); commit();
     }
   });
   document.body.appendChild(m); setTimeout(() => { const i = m.querySelector('.pin-in'); if (!p) i.focus(); }, 50);
@@ -1797,8 +1830,7 @@ const PIN_ACTS = {
     S.geoOn = true; if (geoWatch != null && mePos){ LMAP.easeTo({center: [mePos[1], mePos[0]], zoom: Math.max(LMAP.getZoom(), 16)}); return; } geoStart(true); toast('Recherche de ta position…'); },
   geoOff(){ S.geoOn = false; geoStop(); mePos = null; geoErr = ''; drawMe(); toast('Position coupée'); },
   // Placer / déplacer : l'épingle reste fixe au centre, on bouge et zoome la carte dessous, puis « Valider ici »
-  pinAdd(){ closePops(); pinMode = {type: (S.pins || []).some(x => x.type === 'maison') ? 'autre' : 'maison'};
-    if (LMAP) LMAP.jumpTo(mePos ? {center: [mePos[1], mePos[0]], zoom: Math.max(LMAP.getZoom(), 17)} : {zoom: Math.max(LMAP.getZoom(), 15)}); },
+  pinAdd(){ closePops(); setTimeout(pinChoice, 0); },
   pinMove(el){ const p = (S.pins || []).find(x => x.id === el.dataset.id); if (!p) return; closePops(); pinMode = {type: p.type, id: p.id};
     if (LMAP) LMAP.jumpTo({center: [p.lng, p.lat], zoom: Math.max(LMAP.getZoom(), 17)}); },
   pinMe(){ if (mePos && LMAP) LMAP.easeTo({center: [mePos[1], mePos[0]]}); },
@@ -1813,7 +1845,7 @@ const PIN_ACTS = {
   photoView(el){ closePops(); const id = el.dataset.id; setTimeout(() => photoView(id), 0); },
   pinOk(){ if (!pinMode || !LMAP) return; const c = LMAP.getCenter(), m = pinMode; pinMode = null;
     if (m.id){ const p = S.pins.find(x => x.id === m.id); if (p){ p.lat = +c.lat.toFixed(6); p.lng = +c.lng.toFixed(6); toast(`${p.name} déplacé`); } }
-    else setTimeout(() => pinForm(null, {lat: c.lat, lng: c.lng}), 0); },
+    else setTimeout(() => pinForm(null, {lat: c.lat, lng: c.lng}, m.type === 'ville'), 0); },
   pinEdit(el){ closePops(); const id = el.dataset.id; setTimeout(() => pinForm(id), 0); },
   pinDel(el){ const p = (S.pins || []).find(x => x.id === el.dataset.id); if (!p) return;
     if (!sure(el, `Retirer « ${p.name} » de ta carte ?`, 'Oui, retirer')) return; closePops(); S.pins = S.pins.filter(x => x !== p); },
