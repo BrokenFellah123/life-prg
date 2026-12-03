@@ -733,7 +733,7 @@ function drawWorld(r, snap){
 }
 // Le ciel change même sans toucher l'écran (aube, jour, crépuscule, nuit)
 // Redessine quand la page a fini de charger (polices, styles) ou quand l'écran tourne
-['load','resize','orientationchange'].forEach(ev => window.addEventListener(ev, () => drawWorld(route(), snapshot())));
+['load','resize','orientationchange'].forEach(ev => window.addEventListener(ev, () => { const r = route(), sn = snapshot(); drawWorld(r, sn); if (r === 'cabane') drawCab3d(sn); drawRain(r); }));
 setInterval(() => { if (document.hidden) return; if (skyMood() !== worldMood) render(); else drawWorld(route(), snapshot()); }, 60000);   // le soleil avance chaque minute
 function viewJour(snap){
   const t = today();
@@ -889,6 +889,7 @@ function journalWin(){
      <div class="muted small">Enregistré tout seul. Pas d'XP, pas d'obligation : juste pour toi.</div></div>
    ${past.length ? `<div class="win flat col">${past.map(d => `<details class="jpage"><summary><span class="d">${shortDate(d)}</span> ${esc(J[d].split('\n')[0].slice(0, 40))}${J[d].length > 40 ? '…' : ''}</summary><div class="jtext">${esc(J[d])}</div></details>`).join('')}</div>` : ''}`;
 }
+let cabOpen = null;   // panneau ouvert dans la cabane : 'lit', 'bureau', 'meubles' ou rien
 function viewCabane(snap){
   const lvl = snap.perso, C = cabItems(lvl);
   const items = CABANE.map(o => {
@@ -896,14 +897,43 @@ function viewCabane(snap){
     return `<div class="row" style="padding:6px 0">${placed ? '<span class="ttl" style="color:var(--vit)">✓</span>' : open ? '<span class="ttl" style="color:var(--accent)">★</span>' : '<span class="ttl muted">🔒</span>'}
       <div class="grow col"><span class="name">${o.name}</span><span class="muted small">${placed ? 'Posé dans ta cabane. ' : open ? 'Débloqué ! ' : `Se débloque au niveau ${o.lvl}. ${(S.cabane || {})[o.k] ? 'Il reviendra tout seul, avec ton historique, quand tu repasseras niveau ' + o.lvl + '. ' : ''}`}${o.desc}</span></div>
       ${placed ? '' : open ? `<button class="btn sm pri" data-act="cabAdd" data-k="${o.k}">+ Ajouter</button>` : `<span class="muted small">Niv. ${o.lvl}</span>`}</div>`; }).join('');
-  const nb = CABANE.filter(o => C[o.k]).length;
-  return `<a class="back" href="#fiche">‹ Fiche</a>
-   <div class="row"><div class="grow"><div class="ttl big">Ta cabane</div><div class="muted small">${nb ? `${nb} objet${nb>1?'s':''} posé${nb>1?'s':''}` : 'Vide pour l\'instant. Monte de niveau pour la meubler.'}</div></div></div>
-   <div class="cab-room"><canvas id="cabcv" width="320" height="200"></canvas></div><!--/tete-->
-   <div class="sec">Mobilier</div><div class="win flat">${items}<div class="muted small" style="margin-top:6px">D'autres objets arriveront avec les prochains niveaux.</div></div>
-   <div class="sec">Décorations</div><div class="win flat">${['plante','tapis','tableau','chat'].filter(owned).length ? `<div class="row wrap" style="gap:10px">${['plante','tapis','tableau','chat'].filter(owned).map(k => `<span class="row small" style="gap:6px">${pix(SK[k].g, 3)}${SK[k].name}</span>`).join('')}</div>` : ''}<div class="muted small">Le marché du village vend des décorations, et même un compagnon. <a href="#marche">Aller au marché</a></div></div>
-   ${C.lit ? sleepWin() : ''}
-   ${C.bureau ? journalWin() : ''}`;
+  const decos = ['plante','tapis','tableau','chat'].filter(owned);
+  const meubles = `<div class="sec">Mobilier</div><div class="win flat">${items}<div class="muted small" style="margin-top:6px">D'autres meubles arriveront avec les prochains niveaux : la place est prête.</div></div>
+   <div class="sec">Décorations</div><div class="win flat">${decos.length ? `<div class="row wrap" style="gap:10px">${decos.map(k => `<span class="row small" style="gap:6px">${pix(SK[k].g, 3)}${SK[k].name}</span>`).join('')}</div>` : ''}<div class="muted small">Le marché du village vend des décorations, et même un compagnon. <a href="#marche">Aller au marché</a></div></div>`;
+  const newIt = CABANE.some(o => lvl >= o.lvl && !(S.cabane || {})[o.k]);
+  const tag = (k, pos, label) => { const o = CABANE.find(x => x.k === k);
+    return C[k] ? `<button class="cab-zone" data-pos="${pos}" data-act="cabOpen" data-k="${k}" aria-label="${label}"></button><button class="cab-tag" data-tag="${pos}" data-act="cabOpen" data-k="${k}">${label}</button>`
+      : lvl >= o.lvl ? `<button class="cab-tag ghost" data-tag="${pos}" data-act="cabOpen" data-k="meubles">+ ${o.name}</button>` : `<span class="cab-tag lock" data-tag="${pos}">${o.name} · niv ${o.lvl}</span>`; };
+  const sheet = cabOpen === 'lit' && C.lit ? sleepWin() : cabOpen === 'bureau' && C.bureau ? journalWin() : cabOpen === 'meubles' ? meubles : '';
+  return `<div class="cab3d"><canvas id="cab3d"></canvas><canvas class="cab-rain" hidden></canvas>
+    <div class="cab-hd"><div class="ttl big">Ta cabane</div><div class="small">${C.lit || C.bureau ? 'Touche le lit ou le bureau' : 'Monte de niveau pour la meubler'}</div></div>
+    ${tag('lit', 'bed', 'Sommeil')}${tag('bureau', 'desk', 'Journal')}
+    <button class="btn sm cab-fab" data-act="cabOpen" data-k="meubles">Meubles${newIt ? ' ★' : ''}</button>
+    ${sheet ? `<div class="cab-sheet col"><button class="cab-x" data-act="cabOpen" data-k="" aria-label="Fermer">✕</button>${sheet}</div>` : ''}</div>`;
+}
+// Dessin de la cabane en plein écran (mis en cache : seule l'heure, la pluie ou les objets le changent)
+let cab3dCache = null;
+function drawCab3d(snap){
+  const box = document.querySelector('.cab3d'), cv = document.getElementById('cab3d'); if (!box || !cv) return;
+  const nav = document.getElementById('tabs'); box.style.bottom = Math.max(0, innerHeight - nav.getBoundingClientRect().top) + 'px';
+  const bw = box.clientWidth, bh = box.clientHeight, W = 188, H = Math.max(240, Math.round(W * bh / bw));
+  const mood = skyMood(), d = today(), rain = isRainy(d), items = Object.assign(decoItems(), cabItems(snap.perso));
+  const key = [W, H, mood, rain, JSON.stringify(items)].join('|');
+  if (!cab3dCache || cab3dCache.key !== key){ const c = document.createElement('canvas'); c.width = W; c.height = H; cab3dCache = {key, c, hits: cabin3D(c, mood, {items, rain, t: d})}; }
+  cv.width = W; cv.height = H; cv.getContext('2d').drawImage(cab3dCache.c, 0, 0);
+  const sx = bw / W, sy = bh / H, h = cab3dCache.hits;
+  box.querySelectorAll('.cab-zone').forEach(z => { const r = h[z.dataset.pos]; Object.assign(z.style, {left: r[0] * sx + 'px', top: r[1] * sy + 'px', width: (r[2] - r[0]) * sx + 'px', height: (r[3] - r[1]) * sy + 'px'}); });
+  box.querySelectorAll('[data-tag]').forEach(t => { const p = h[t.dataset.tag + 'Tag']; t.style.left = p[0] * sx + 'px'; t.style.top = p[1] * sy + 'px'; });
+  const rc = box.querySelector('.cab-rain'); if (rain && rc){ const w = h.win; rc.hidden = false; Object.assign(rc.style, {left: w[0] * sx + 'px', top: w[1] * sy + 'px', width: (w[2] - w[0]) * sx + 'px', height: (w[3] - w[1]) * sy + 'px'});
+    rc.width = Math.round(w[2] - w[0]); rc.height = Math.round(w[3] - w[1]); rainAttach(rc, 1.4, 0); }
+}
+// Pluie sur toute l'appli (en fond, derrière les fenêtres) les jours de pluie
+function drawRain(r){
+  let cv = document.getElementById('pluie'); const on = isRainy(today()) && r !== 'cabane';
+  if (!on){ if (cv) cv.hidden = true; return; }
+  if (!cv){ cv = document.createElement('canvas'); cv.id = 'pluie'; document.getElementById('scene').after(cv); }
+  cv.hidden = false; const W = Math.round(innerWidth / 3), H = Math.round(innerHeight / 3); if (cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; }
+  rainAttach(cv, .5, .1);
 }
 function viewFiche(snap){
   const st = stageOf(snap.lv.for.lvl);
@@ -1139,7 +1169,7 @@ function viewReglages(){
      Aucune pénalité. Après ${RULES.absenceRetour} jours sans rien, l'XP du jour de reprise compte double.</div></div>
    <div class="win flat col"><div class="qt">Crédits de la carte</div><div class="muted small">Données © les contributeurs d'OpenStreetMap (licence ODbL), tuiles OpenFreeMap, affichage MapLibre. Sons : Kenney (CC0).</div></div>
    <button class="btn danger" data-act="reset">Tout effacer</button>
-   <div class="muted small center">Life RPG · prototype v2.13</div>`;
+   <div class="muted small center">Life RPG · prototype v2.14</div>`;
 }
 
 /* ================= v2.2 : la Map, les missions, les breloques, l'or et le marché ================= */
@@ -1402,7 +1432,7 @@ function viewMap(snap){
       <div class="map-fab">${pinMode ? `<button class="fab" data-act="pinCancel">✕ Annuler</button>${mePos ? '<button class="fab" data-act="pinMe">◎</button>' : ''}<button class="fab pri" data-act="pinOk">✓ Valider ici</button>`
         : `<button class="fab ${mePos ? '' : 'pri'}" data-act="geo">◎ Moi</button><button class="fab pri" data-act="pinAdd">+ Lieu</button>`}</div></div>`)}
 <!--/tete-->
-    <div class="row" style="gap:8px"><a class="btn grow cab-link" href="#cabane" style="text-align:center;text-decoration:none">Ta cabane</a><a class="btn grow" href="#marche" style="text-align:center;text-decoration:none">Le marché</a></div>
+    <div class="row" style="gap:8px"><a class="btn grow" href="#marche" style="text-align:center;text-decoration:none">Le marché</a></div>
     ${geoHelp}${vue === 'decouv' ? carnet() : ''}<div class="sec" id="mis-sec">Missions</div>${mis}${vue === 'decouv' ? '' : vue === 'villes' ? villesL + lieux : lieux + villesL}${hist}${coll}`;
 }
 // Carnet d'exploration : chaque découverte est rangée sous le parchemin de ville le plus proche (≤ 10 km)
@@ -1451,6 +1481,7 @@ function viewMarche(snap){
     <div class="sec">Titres</div><div class="win flat">${titres}</div>`;
 }
 const SHOP_ACTS = {
+  cabOpen(el){ cabOpen = el.dataset.k || null; },
   foret(){ toast('La forêt est fermée… pour l\'instant.'); },
   misPick(el){ const p = el.dataset.p, R = misRec(p), k = R.offers[+el.dataset.i]; if (R.pick != null || R.done || !k) return;
     R.pick = +el.dataset.i; toast('Mission choisie. À toi de jouer !'); },
@@ -1956,7 +1987,7 @@ const PIN_ACTS = {
 
 /* ================= Rendu et routage ================= */
 const VIEWS = {jour:viewJour, fiche:viewFiche, force:viewForce, savoir:viewSavoir, sagesse:viewSagesse, strategie:viewStrategie, vitalite:viewVitalite, reglages:viewReglages, cabane:viewCabane, map:viewMap, marche:viewMarche};
-const TABS = [['jour','Quêtes'],['map','Map'],['fiche','Fiche']];
+const TABS = [['jour','Quêtes'],['map','Map'],['fiche','Fiche'],['cabane','Cabane']];
 // Petite main de curseur RPG devant l'onglet actif
 const HAND = (() => { const g = ['Xo...','Xoo..','Xooo.','Xoooo','Xooo.','Xoo..','Xo...']; let r = '';   // petit curseur de menu, cuivre doré
   for (const [x, y, c] of refine(g, {X:'#8a5a2b', o:'#d9a35a'})) r += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${c}"/>`;
@@ -1987,11 +2018,12 @@ function render(){
   const cut = html.indexOf('<!--/tete-->');
   if (cut > 0) html = `<div class="pane-head">${html.slice(0, cut)}</div><div class="pane-scroll"><div class="pane-inner">${html.slice(cut + 12)}</div></div>`;
   document.body.classList.toggle('paned', cut > 0 || r === 'jour' || r === 'fiche');
-  document.documentElement.classList.toggle('locked', cut > 0 || r === 'jour' || r === 'fiche');
+  document.documentElement.classList.toggle('locked', cut > 0 || r === 'jour' || r === 'fiche' || r === 'cabane');
   document.getElementById('app').innerHTML = html;
   drawWorld(r, snap);
-  if (r === 'cabane'){ const cv = document.getElementById('cabcv'); if (cv && typeof cabinInterior === 'function') cabinInterior(cv, Object.assign(decoItems(), cabItems(snap.perso)), skyMood()); }
-  const parent = {force:'fiche', savoir:'fiche', sagesse:'fiche', strategie:'fiche', vitalite:'fiche', reglages:'fiche', cabane:'fiche', marche:'map'}[r] || r;
+  if (r === 'cabane') drawCab3d(snap); else cabOpen = null;
+  drawRain(r);
+  const parent = {force:'fiche', savoir:'fiche', sagesse:'fiche', strategie:'fiche', vitalite:'fiche', reglages:'fiche', marche:'map'}[r] || r;
   const misNew = ['w', 'm'].some(p => { const R = (S['m' + p] || {})[misKey(p)]; return !R || (R.pick == null && !R.seen); });   // nouvelles offres pas encore vues
   if (r === 'map') ['w', 'm'].forEach(p => { misRec(p).seen = true; });
   mountMap(r);

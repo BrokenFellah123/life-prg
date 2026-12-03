@@ -725,6 +725,186 @@ function missionScene(canvas, k, mood, seed){
   ctx.clearRect(0, 0, W, H); (MIS_SCENES[k] || MIS_SCENES.herbes)(ctx, W, H, mood, r, N);
   if (mood === 'nuit'){ ctx.fillStyle = 'rgba(10,10,40,.12)'; ctx.fillRect(0, 0, W, H); }
 }
+/* Cabane en perspective (v2.14) : 188 × 288, vue depuis la porte. */
+function cabin3D(canvas, mood, opts = {}){
+  const it = opts.items || {lit: true, bureau: true};
+  const W = canvas.width, H = canvas.height, ctx = canvas.getContext('2d'), night = mood === 'nuit', r = seeded('cab3d');
+  const EYE = .8, CEIL = 1.15, CX = W / 2, HY = Math.round(H * .35), KY = (H - HY) / EYE, KX = W / 2;
+  const kz = Z => 1 / (1 + .62 * Z);
+  const P = (X, Y, Z) => { const k = kz(Z); return [CX + X * KX * k, HY + (EYE - Y) * KY * k]; };
+  const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+  // lumière : bougie du bureau, lanterne au plafond, fenêtre
+  const LIGHTS = [[0, .95, .48, night ? .9 : .45], [-.88, .82, .62, night ? .7 : .35], [.88, .82, .5, night ? .7 : .35], [-.88, .82, .14, night ? .6 : .3]].concat(it.bureau ? [[.78, .5, .6, night ? 1.1 : .6]] : []);
+  const lightAt = (X, Y, Z) => { let l = night ? .38 : .62; for (const [lx, ly, lz, s] of LIGHTS){ const d = (X - lx) ** 2 + (Y - ly) ** 2 * 1.2 + (Z - lz) ** 2 * 2.2; l += s * Math.exp(-d * 2.6); }
+    if (!night && !opts.rain && Y < .01 && Z > .5 && Z < .9 && Math.abs(X - (Z - .5) * .2) < .34) l += .35;   // tache de soleil
+    return Math.min(1.5, l); };
+  const img = ctx.createImageData(W, H), D = img.data;
+  const grade = (c, l) => { const w = night ? [1.04, .86, .7] : [1.05, .93, .8], v = c.map((x, j) => x * l * w[j]), g = (v[0] + v[1] + v[2]) / 3, sh = Math.max(0, 1 - g / 120) * .35, M = [70, 48, 96];
+    return v.map((x, j) => { x = g + (x - g) * .74; return x * (1 - sh) + M[j] * sh; }); };
+  const put = (x, y, c, l) => { const i = (y * W + x) * 4, v = grade(c, l), n = (hash(x * 3.1 + y * 17.7) - .5) * 7; for (let j = 0; j < 3; j++) D[i + j] = Math.max(0, Math.min(255, v[j] + n)); D[i + 3] = 255; };
+  const log = (Y, Z, side) => {   // rondins horizontaux
+    const j = Math.floor(Y / .1), v = Y / .1 - j, base = rgb(hash(j * 7 + side) < .5 ? '#a8703e' : '#9a6436');
+    let f = .62 + .5 * Math.sin(Math.PI * Math.min(1, v * 1.05)) ** .6; if (v < .1) f = .32; if (v > .9) f *= .8;
+    f *= .92 + .1 * Math.sin(Z * 37 + j * 3) + .05 * Math.sin(Z * 131 + j);
+    if (hash(Math.floor(Z * 9) * 13 + j * 5 + side) < .08 && Math.abs(v - .5) < .18 && Math.abs((Z * 9) % 1 - .5) < .06) f *= .55;   // nœud
+    return [base.map(x => x * f), f]; };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++){
+    let c, L;
+    const kb = kz(1), bx0 = CX - KX * kb, bx1 = CX + KX * kb, by0 = HY + (EYE - CEIL) * KY * kb, by1 = HY + EYE * KY * kb;
+    if (x >= bx0 && x < bx1 && y >= by0 && y < by1){ const X = (x - CX) / (KX * kb), Y = EYE - (y - HY) / (KY * kb); [c] = log(Y, X * .6 + 5, 3); L = lightAt(X, Y, 1) * .92; }
+    else {
+      const dx = (x + .5 - CX) / KX, dyF = (y + .5 - HY) / (KY * EYE), dyC = (HY - y - .5) / (KY * (CEIL - EYE));
+      const kW = Math.abs(dx), kF = dyF, kC = dyC;
+      // la surface la plus proche est celle avec le plus grand k (la plus loin de l'horizon)
+      let best = null;
+      if (kF > 0){ const Z = (1 / kF - 1) / .62, X = dx / kF; if (Z >= 0 && Z <= 1 && Math.abs(X) <= 1) best = ['f', X, 0, Z]; }
+      if (!best && kC > 0){ const Z = (1 / kC - 1) / .62, X = dx / kC; if (Z >= 0 && Z <= 1 && Math.abs(X) <= 1) best = ['c', X, CEIL, Z]; }
+      if (!best && kW > 0){ const Z = Math.max(0, (1 / kW - 1) / .62), Y = EYE - (y + .5 - HY) / (KY * kW); best = ['w', Math.sign(dx), Y, Z]; }
+      const [s, X, Y, Z] = best;
+      if (s === 'f'){ const i = Math.floor((X + 1) * 6), u = (X + 1) * 6 - i, zz = Z * 3 + hash(i) * 3, seg = Math.floor(zz), base = rgb(['#b07a44','#a06a3a','#b8844c','#9a6436'][Math.floor(hash(i * 3 + seg) * 4)]);
+        let f = 1 + .06 * Math.sin(Z * 90 + i * 5) + .04 * Math.sin(Z * 230 + i); if (u < .07 || u > .97) f = .45; if (zz - seg < .015) f = .5;
+        c = base.map(v => v * f); L = lightAt(X, 0, Z); }
+      else if (s === 'c'){ const i = Math.floor(Z * 14), base = rgb('#6e4220'); let f = .8 + .1 * Math.sin(X * 30 + i); if ((Z * 14) % 1 < .1) f = .45; c = base.map(v => v * f); L = lightAt(X, CEIL, Z) * .75; }
+      else { [c] = log(Y, Z, X > 0 ? 1 : 2); L = lightAt(X, Y, Z) * (X > 0 ? .78 : 1); }
+    }
+    put(x, y, c, L);
+  }
+  ctx.putImageData(img, 0, 0);
+  // ---- outils de dessin en 3D ----
+  const poly = (pts, col) => { const y0 = Math.floor(Math.min(...pts.map(p => p[1]))), y1 = Math.ceil(Math.max(...pts.map(p => p[1])));
+    for (let y = y0; y <= y1; y++){ const yc = y + .5, xs = []; for (let i = 0; i < pts.length; i++){ const a = pts[i], b = pts[(i + 1) % pts.length]; if ((a[1] <= yc && b[1] > yc) || (b[1] <= yc && a[1] > yc)) xs.push(a[0] + (yc - a[1]) / (b[1] - a[1]) * (b[0] - a[0])); }
+      xs.sort((a, b) => a - b); for (let i = 0; i + 1 < xs.length; i += 2) fRow(ctx, Math.round(xs[i]), Math.round(xs[i + 1]) - 1, y, col); } };
+  const lit = (c, X, Y, Z, k = 1) => '#' + grade(rgb(c), lightAt(X, Y, Z) * k).map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+  // pavé : faces visibles (côté vers le centre, devant, dessus si sous l'œil, dessous si au-dessus)
+  const box = (x0, x1, y0, y1, z0, z1, c, o = {}) => { const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, mz = (z0 + z1) / 2;
+    if (x1 < 0) poly([P(x1, y0, z0), P(x1, y0, z1), P(x1, y1, z1), P(x1, y1, z0)], lit(o.side || mix(c, '#000000', .22), x1, my, mz));
+    if (x0 > 0) poly([P(x0, y0, z0), P(x0, y0, z1), P(x0, y1, z1), P(x0, y1, z0)], lit(o.side || mix(c, '#000000', .3), x0, my, mz));
+    if (y1 < EYE) poly([P(x0, y1, z0), P(x1, y1, z0), P(x1, y1, z1), P(x0, y1, z1)], lit(o.top || mix(c, '#ffffff', .12), mx, y1, mz));
+    if (y0 > EYE) poly([P(x0, y0, z0), P(x1, y0, z0), P(x1, y0, z1), P(x0, y0, z1)], lit(mix(c, '#000000', .4), mx, y0, mz));
+    poly([P(x0, y0, z0), P(x1, y0, z0), P(x1, y1, z0), P(x0, y1, z0)], lit(o.front || c, mx, my, z0)); };
+  // surface texturée (u, v dans [0,1]) : échantillonnage fin
+  const tex = (f, fn, n = 160) => { for (let a = 0; a < n; a++) for (let b = 0; b < n; b++){ const u = (a + .5) / n, v = (b + .5) / n, [X, Y, Z] = f(u, v), p = P(X, Y, Z), cc = fn(u, v); if (cc) px(ctx, Math.floor(p[0]), Math.floor(p[1]), 1, 1, lit(cc, X, Y, Z)); } };
+  const glow = (x, y, rad, a) => { const g = ctx.createRadialGradient(x, y, 0, x, y, rad); g.addColorStop(0, `rgba(255,200,110,${a})`); g.addColorStop(1, 'rgba(255,200,110,0)'); ctx.fillStyle = g; ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2); };
+  // poutres du plafond
+  [.22, .55, .86].forEach(z => box(-1, 1, CEIL - .07, CEIL, z, z + .06, '#4a2c16'));
+  // ---- fenêtre du fond, rideaux, rebord, plante ----
+  const w0 = P(-.3, .78, 1), w1 = P(.3, .36, 1), ww = Math.round(w1[0] - w0[0]), wh = Math.round(w1[1] - w0[1]);
+  px(ctx, Math.round(w0[0]) - 3, Math.round(w0[1]) - 3, ww + 6, wh + 6, lit('#3a2210', 0, .6, 1));
+  const sc = document.createElement('canvas'); sc.width = ww; sc.height = wh; const s2 = sc.getContext('2d');
+  fSky(s2, ww, wh, mood, seeded('fen3d'), c => c, true);
+  const N = tintOf(mood); for (let y = wh - 10; y < wh; y++) px(s2, 0, y, ww, 1, N(mix('#7cc060', '#3f7a2e', (y - wh + 10) / 10)));
+  fRidge(s2, ww, wh - 9, wh - 22, 10, seeded('fr3d'), '#7a88b0', '#a0acd0', N, true); for (let y = wh - 10; y < wh; y++) px(s2, 0, y, ww, 1, N(mix('#7cc060', '#3f7a2e', (y - wh + 10) / 10)));
+  fPine(s2, Math.round(ww * .25), wh - 5, 12, '#2f6b3a', N); fPine(s2, Math.round(ww * .8), wh - 4, 9, '#2f6b3a', N);
+  if (opts.rain){ s2.fillStyle = 'rgba(70,80,110,.35)'; s2.fillRect(0, 0, ww, wh); const rr = seeded('pluie' + (opts.t || 0)); for (let i = 0; i < ww * wh / 30; i++){ const x = Math.floor(rr() * ww), y = Math.floor(rr() * wh), l = 2 + Math.floor(rr() * 3); for (let k = 0; k < l; k++) px(s2, x - Math.floor(k / 2), y + k, 1, 1, 'rgba(200,215,240,.55)'); }
+    for (let i = 0; i < 10; i++){ const x = Math.floor(rr() * ww), y = Math.floor(rr() * wh); px(s2, x, y, 2, 2, 'rgba(220,230,250,.7)'); px(s2, x, y + 2, 1, 3 + Math.floor(rr() * 5), 'rgba(220,230,250,.45)'); } }
+  ctx.drawImage(sc, Math.round(w0[0]), Math.round(w0[1]));
+  const fx = Math.round(w0[0]), fy0 = Math.round(w0[1]); px(ctx, fx + ww / 2 - 1, fy0, 2, wh, '#4a2c16'); px(ctx, fx, fy0 + wh / 2 - 1, ww, 2, '#4a2c16');
+  ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(fx + 2, fy0 + 2, 6, 3); ctx.fillRect(fx + ww / 2 + 2, fy0 + wh / 2 + 2, 4, 2);
+  box(-.36, .36, .33, .36, .93, 1, '#8a5630');   // rebord
+  // pot de fleurs sur le rebord
+  { const p = P(.2, .36, .96); px(ctx, Math.round(p[0]) - 3, Math.round(p[1]) - 5, 6, 5, lit('#c8693a', .2, .4, .96)); px(ctx, Math.round(p[0]) - 4, Math.round(p[1]) - 6, 8, 1, lit('#a8562e', .2, .4, .96));
+    [[-2, -9, '#d84a6a'], [1, -11, '#ffd23f'], [3, -8, '#d84a6a']].forEach(([dx, dy, cc]) => { px(ctx, Math.round(p[0]) + dx, Math.round(p[1]) + dy + 2, 1, 4 - (dy + 9) / 2, '#3f8a3a'); px(ctx, Math.round(p[0]) + dx - 1, Math.round(p[1]) + dy, 3, 2, cc); }); }
+  // rideaux rouges plissés et tringle
+  for (const [a, b] of [[-.44, -.27], [.27, .44]]) tex((u, v) => [a + (b - a) * u, .84 - v * .58, .985], (u, v) => { const k = Math.sin(u * Math.PI * 4); return k > .4 ? '#c8424a' : k > -.3 ? '#a8323a' : '#7a1e26'; }, 60);
+  box(-.5, .5, .84, .86, .97, .99, '#3a2210');
+  // poussière dans la lumière (le jour)
+  if (!night && !opts.rain) for (let i = 0; i < 16; i++){ const p = P(-.3 + .6 * r(), .2 + .6 * r(), .7 + .25 * r()); px(ctx, Math.round(p[0]), Math.round(p[1]), 1, 1, 'rgba(255,246,210,.6)'); }
+  // ---- emplacements libres (pointillés en 3D) ----
+  const dash = (pts) => { for (let i = 0; i < 4; i++){ const a = pts[i], b = pts[(i + 1) % 4]; for (let t = 0; t <= 1; t += .01){ if (Math.floor(t * 30) % 2) continue; const q = P(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t); px(ctx, Math.round(q[0]), Math.round(q[1]), 1, 1, 'rgba(255,240,200,.75)'); } } };
+  const slot = pts => { dash(pts); const m = pts.reduce((s, p) => [s[0] + p[0] / 4, s[1] + p[1] / 4, s[2] + p[2] / 4], [0, 0, 0]), q = P(...m); px(ctx, Math.round(q[0]) - 3, Math.round(q[1]), 7, 1, 'rgba(255,240,200,.85)'); px(ctx, Math.round(q[0]), Math.round(q[1]) - 3, 1, 7, 'rgba(255,240,200,.85)'); };
+  if (opts.slots){
+    slot([[.5, .3, 1], [.92, .3, 1], [.92, .85, 1], [.5, .85, 1]]);           // mur du fond, à droite de la fenêtre
+    slot([[-.35, 0, .08], [.35, 0, .08], [.35, 0, .3], [-.35, 0, .3]]);        // sol, au premier plan
+    slot([[-1, .3, .02], [-1, .3, .24], [-1, .85, .24], [-1, .85, .02]]);      // mur de gauche, près de la porte
+  }
+  const BX0 = -1, BX1 = -.36, BZ0 = .34, BZ1 = .96;
+  if (it.lit){
+  // ---- lit (mur de gauche, tête au fond) ----
+  box(BX0, BX1, 0, .5, BZ1 - .04, BZ1, '#5a3418', {front: '#6e4220'});                        // tête de lit
+  box(BX0, BX0 + .05, 0, .54, BZ1 - .05, BZ1, '#4a2c16'); box(BX1 - .05, BX1, 0, .56, BZ1 - .05, BZ1, '#4a2c16');
+  box(BX1 - .05, BX1, .5, .58, BZ1 - .05, BZ1, '#8a5630');                                      // pommeau
+  box(BX0, BX1, .08, .16, BZ0, BZ1 - .04, '#6e4220');                                           // cadre
+  box(BX0, BX1, .16, .22, BZ0 + .01, BZ1 - .05, '#f3ecd8');                                      // matelas
+  box(BX0 + .04, BX1 - .06, .22, .28, BZ1 - .2, BZ1 - .06, '#fff7e6', {top: '#ffffff'});         // oreiller
+  const chk = (u, v) => { const a = Math.floor(u * 6) + Math.floor(v * 8); return v > .96 ? '#e85a62' : a % 2 ? '#b8323a' : '#8a2228'; };
+  tex((u, v) => [BX0 + (BX1 - BX0 + .02) * u, .245, BZ0 - .01 + (BZ1 - .23 - BZ0) * (1 - v)], (u, v) => (Math.floor(u * 6) + Math.floor(v * 9)) % 2 ? '#b8323a' : '#8a2228', 120);                  // édredon (dessus)
+  tex((u, v) => [BX1 + .02, .245 - .14 * v, BZ0 - .01 + (BZ1 - .23 - BZ0) * u], (u, v) => (Math.floor(u * 9) + Math.floor(v * 2)) % 2 ? '#a02a34' : '#7a1e26', 90);                         // retombée côté
+  tex((u, v) => [BX0 + (BX1 - BX0 + .02) * u, .245 - .14 * v, BZ0 - .01], (u, v) => (Math.floor(u * 6) + Math.floor(v * 2)) % 2 ? '#b8323a' : '#8a2228', 90);                               // retombée devant
+  box(BX0, BX0 + .05, 0, .36, BZ0 - .02, BZ0 + .03, '#4a2c16'); box(BX1 - .05, BX1, 0, .38, BZ0 - .02, BZ0 + .03, '#4a2c16');   // pieds avant
+  box(BX1 - .05, BX1, .36, .42, BZ0 - .02, BZ0 + .03, '#8a5630');
+  box(BX0 + .02, BX1 - .02, .26, .3, BZ1 - .3, BZ1 - .2, '#e8d8b0', {top: '#f3e4c0'});            // couverture pliée
+  }
+  const DX0 = .5, DX1 = 1, DZ0 = .36, DZ1 = .8, DT = .38;
+  if (it.bureau){
+  // ---- bureau (mur de droite) ----
+  box(DX1 - .06, DX1, 0, DT, DZ1 - .05, DZ1, '#4a2c16'); box(DX0, DX0 + .05, 0, DT, DZ1 - .05, DZ1, '#4a2c16');
+  box(DX1 - .06, DX1, 0, DT, DZ0, DZ0 + .05, '#4a2c16'); box(DX0, DX0 + .05, 0, DT, DZ0, DZ0 + .05, '#4a2c16');
+  box(DX0, DX1, DT - .08, DT - .03, DZ0, DZ1, '#6e4220', {side: '#7a4a24'});                      // ceinture + tiroir
+  { const q = P(DX0, DT - .055, (DZ0 + DZ1) / 2); px(ctx, Math.round(q[0]) - 1, Math.round(q[1]) - 1, 2, 2, '#e0b070'); }
+  box(DX0 - .03, DX1, DT - .03, DT, DZ0 - .03, DZ1 + .02, '#9a6234', {top: '#b07a44'});          // plateau
+  // livre ouvert
+  tex((u, v) => [.58 + .26 * u, DT + .005, .46 + .16 * (1 - v)], (u, v) => { if (Math.abs(u - .5) < .03) return '#a89070'; const lv = (v * 9) % 1; return lv < .18 && v > .12 && v < .9 && (u < .44 || u > .56) && ((u * 12 + Math.floor(v * 9)) % 3 > .5) ? '#4a3a40' : '#f6ead0'; }, 90);
+  box(.6, .82, DT, DT + .01, .45, .46, '#7a2a2a');
+  // encrier + plume
+  box(.88, .95, DT, DT + .05, .62, .67, '#1a1a2a', {top: '#3a3a52'});
+  { const a = P(.91, DT + .05, .645), b = P(.86, DT + .2, .66); for (let t = 0; t <= 1; t += .04){ const x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t; px(ctx, Math.round(x), Math.round(y), 1, 1, '#f3ecd8'); if (t > .3) px(ctx, Math.round(x) + 1, Math.round(y), 1, 1, '#d8d0c0'); } }
+  // pile de livres
+  box(.82, .98, DT, DT + .04, .38, .46, '#2f5a8a', {top: '#e8dcc0'}); box(.84, .97, DT + .04, DT + .08, .39, .45, '#8a2228', {top: '#e8dcc0'}); box(.83, .96, DT + .08, DT + .11, .395, .455, '#3f7a4a', {top: '#e8dcc0'});
+  // bougie
+  box(.74, .8, DT, DT + .015, .66, .72, '#8a8a96'); box(.755, .785, DT + .015, DT + .11, .675, .705, '#f3ecd8', {top: '#ffffff'});
+  { const q = P(.77, DT + .11, .69); px(ctx, Math.round(q[0]), Math.round(q[1]) - 4, 1, 4, '#ffd23f'); px(ctx, Math.round(q[0]) - 1, Math.round(q[1]) - 2, 3, 2, '#ff8a3a'); px(ctx, Math.round(q[0]), Math.round(q[1]) - 5, 1, 1, '#fff2b0'); glow(q[0], q[1] - 3, night ? 40 : 26, night ? .35 : .22); }
+  // chaise
+  box(.3, .34, 0, .62, .52, .55, '#5a3418'); box(.3, .34, 0, .62, .66, .69, '#5a3418'); box(.3, .33, .4, .58, .55, .66, '#7a4a24');   // dossier
+  box(.42, .46, 0, .2, .52, .55, '#4a2c16'); box(.42, .46, 0, .2, .66, .69, '#4a2c16');
+  box(.3, .47, .2, .24, .51, .7, '#8a5630', {top: '#a8703e'});
+  }
+  // ---- décorations du marché ----
+  if (it.tableau){ box(.5, .9, .4, .76, .985, 1, '#8a6420', {front: '#a87a2a'}); const a = P(.53, .73, .984), b = P(.87, .43, .984), w = Math.round(b[0] - a[0]), h = Math.round(b[1] - a[1]);
+    const pc = document.createElement('canvas'); pc.width = Math.max(4, w); pc.height = Math.max(4, h); const p2 = pc.getContext('2d'), rr = seeded('tableau');
+    fSky(p2, pc.width, pc.height, 'crep', rr, c => c, false); fRidge(p2, pc.width, pc.height - 3, 2, 8, rr, '#7a6a98', '#a898c0', c => c, true); px(p2, 0, pc.height - 4, pc.width, 4, '#5a8a4a'); ctx.globalAlpha = .85; ctx.drawImage(pc, Math.round(a[0]), Math.round(a[1])); ctx.globalAlpha = 1; }
+  if (it.tapis) tex((u, v) => [-.4 + .8 * u, .003, .06 + .28 * (1 - v)], (u, v) => { const d = Math.hypot(u - .5, (v - .5) * 1.1); if (d > .5) return null; const ring = Math.floor(d * 14); return d > .47 ? '#e8d0a0' : ['#a8462e', '#d8a050', '#7a5a8a', '#c8704a'][ring % 4]; }, 140);
+  if (it.plante){ const X = -.84, Z = .12; box(X - .08, X + .08, 0, .16, Z - .05, Z + .05, '#b8704a', {top: '#4a3020'}); const q = P(X, .16, Z), rr = seeded('monstera');
+    for (let k = 0; k < 11; k++){ const ang = -2.6 + k * .45 + rr() * .2, len = 16 + rr() * 16; let x = q[0], y = q[1]; for (let j = 0; j < len; j++){ x += Math.cos(ang) * .9; y += Math.sin(ang) * .9 - .25; px(ctx, Math.round(x), Math.round(y), 1, 1, lit('#3f6a32', X, .5, Z)); }
+      disc(ctx, Math.round(x), Math.round(y), 4 + Math.floor(rr() * 2), lit(k % 2 ? '#4f8a3e' : '#5f9a48', X, .6, Z)); px(ctx, Math.round(x) - 1, Math.round(y) - 2, 2, 1, lit('#8ac070', X, .6, Z)); } }
+  if (it.chat){ const q = it.tapis ? P(.05, 0, .2) : it.lit ? P(-.66, .3, .55) : P(.05, 0, .25), x = Math.round(q[0]), y = Math.round(q[1]);
+    px(ctx, x - 9, y - 6, 16, 6, '#d8783a'); px(ctx, x - 8, y - 7, 14, 1, '#e8985a'); px(ctx, x + 4, y - 9, 6, 6, '#d8783a'); px(ctx, x + 4, y - 11, 2, 2, '#d8783a'); px(ctx, x + 8, y - 11, 2, 2, '#d8783a');
+    px(ctx, x + 5, y - 7, 2, 1, '#3a2210'); px(ctx, x + 8, y - 7, 1, 1, '#3a2210'); px(ctx, x - 11, y - 3, 6, 2, '#c8682a'); for (let i = 0; i < 4; i++) px(ctx, x - 6 + i * 3, y - 6, 1, 3, '#b8582a');
+    for (let i = 0; i < 3; i++) px(ctx, x + 10 + i * 2, y - 14 - i * 3, 2, 1, 'rgba(255,246,220,.7)'); }
+  // ---- lanterne suspendue ----
+  { const a = P(0, CEIL - .07, .55), b = P(0, .98, .55); px(ctx, Math.round(a[0]), Math.round(a[1]), 1, Math.round(b[1] - a[1]), '#2a2430');
+    box(-.05, .05, .86, .98, .52, .58, '#2a2430'); box(-.035, .035, .88, .96, .515, .525, '#ffd27a'); const q = P(0, .92, .55); glow(q[0], q[1], night ? 46 : 30, night ? .38 : .2); }
+  // appliques murales à bougies (mur de gauche au-dessus du lit, mur de droite au-dessus du bureau)
+  for (const [X, Z] of [[-1, .62], [1, .5], [-1, .14]]){ const d = X < 0 ? 1 : -1, q = P(X, .74, Z), sc = kz(Z);
+    box(Math.min(X, X + d * .02), Math.max(X, X + d * .02), .66, .82, Z - .04, Z + .04, '#3a2a24');           // plaque de fer
+    box(Math.min(X, X + d * .12), Math.max(X, X + d * .12), .7, .72, Z - .015, Z + .015, '#4a3a30');          // bras
+    box(Math.min(X + d * .08, X + d * .15), Math.max(X + d * .08, X + d * .15), .72, .735, Z - .035, Z + .035, '#8a7a5a');   // coupelle
+    box(Math.min(X + d * .1, X + d * .13), Math.max(X + d * .1, X + d * .13), .735, .82, Z - .015, Z + .015, '#f3ecd8', {top: '#ffffff'});
+    const f = P(X + d * .115, .82, Z), fx = Math.round(f[0]), fy = Math.round(f[1]), u = Math.max(1, Math.round(3 * sc));
+    glow(f[0], f[1] - u, night ? 34 * sc + 8 : 22 * sc + 6, night ? .42 : .26);
+    px(ctx, fx, fy - 3 * u, 1, 3 * u, '#ffd23f'); px(ctx, fx - 1, fy - 2 * u, 3, 2 * u, '#ff9a3a'); px(ctx, fx, fy - 2 * u, 1, u, '#fff2b0'); px(ctx, fx, fy - 3 * u - 1, 1, 1, '#ffe8a0'); }
+  // plante suspendue (à gauche) : pot, cordes, lianes
+  { const top = P(-.62, CEIL - .07, .56), pot = P(-.62, .86, .56), pw = 9; for (const dx of [-3, 3]) for (let y = Math.round(top[1]); y < Math.round(pot[1]) - 6; y++) px(ctx, Math.round(top[0] + dx * (y - top[1]) / (pot[1] - top[1])), y, 1, 1, '#c8b090');
+    px(ctx, Math.round(pot[0]) - pw / 2, Math.round(pot[1]) - 6, pw, 6, lit('#b8704a', -.62, .86, .56)); px(ctx, Math.round(pot[0]) - pw / 2, Math.round(pot[1]) - 6, pw, 1, lit('#d8906a', -.62, .86, .56));
+    const rr = seeded('liane'); for (let k = 0; k < 6; k++){ let x = pot[0] - 4 + k * 1.6, y = pot[1] - 6; const len = 8 + Math.floor(rr() * 18); for (let j = 0; j < len; j++){ x += Math.sin(j * .7 + k) * .5; y += 1; px(ctx, Math.round(x), Math.round(y), 1, 1, lit('#3f7a3a', -.62, .7, .56)); if (j % 3 === 0) px(ctx, Math.round(x) + (j % 2 ? 1 : -2), Math.round(y), 2, 2, lit(j % 2 ? '#6aa850' : '#4f9a40', -.62, .7, .56)); } }
+    for (let k = 0; k < 7; k++) px(ctx, Math.round(pot[0]) - 5 + k * 1.5, Math.round(pot[1]) - 9 + (k % 2), 2, 3, lit('#5fa048', -.62, .9, .56)); }
+  // tasse fumante sur le bureau
+  if (it.bureau){ box(.62, .69, DT, DT + .06, .67, .73, '#e8dcc8', {top: '#5a3a28', side: '#c8b8a0'}); const q = P(.655, DT + .06, .7); px(ctx, Math.round(q[0]) - 5, Math.round(q[1]) + 1, 2, 3, lit('#c8b8a0', .6, DT, .7));
+    for (let k = 0; k < 3; k++) for (let j = 0; j < 12; j++) px(ctx, Math.round(q[0] - 2 + k * 2 + Math.sin(j * .6 + k * 2) * 1.5), Math.round(q[1]) - 2 - j, 1, 1, `rgba(245,240,235,${.45 - j * .035})`); }
+  // petit pot d'herbes aromatiques sur la pile de livres
+  if (it.bureau){ const q = P(.895, DT + .11, .425), x = Math.round(q[0]), y = Math.round(q[1]); px(ctx, x - 3, y - 4, 6, 4, lit('#b8704a', .9, .5, .42)); px(ctx, x - 3, y - 4, 6, 1, lit('#d8906a', .9, .5, .42));
+    for (let k = 0; k < 6; k++) px(ctx, x - 3 + k, y - 6 - (k % 3), 1, 2 + (k % 3), lit(k % 2 ? '#6a9a50' : '#4f8a3e', .9, .55, .42)); px(ctx, x - 1, y - 9, 1, 1, '#b8a0d8'); px(ctx, x + 2, y - 8, 1, 1, '#b8a0d8'); }
+  box(-.34, -.2, 0, .035, .48, .58, '#5a4a7a', {top: '#e8dcc0'}); box(-.33, -.21, .035, .065, .49, .57, '#a8604a', {top: '#e8dcc0'}); box(-.335, -.215, .065, .09, .485, .575, '#4a7a6a', {top: '#e8dcc0'});
+  // coussin et plaid sur le lit
+  if (it.lit) box(BX0 + .12, BX1 - .14, .26, .33, BZ1 - .14, BZ1 - .07, '#d8a050', {top: '#e8b868'});
+  // ambiance : vignette chaude
+  const v = ctx.createRadialGradient(W / 2, H * .55, H * .2, W / 2, H * .55, H * .75); v.addColorStop(0, 'rgba(40,16,4,0)'); v.addColorStop(1, night ? 'rgba(20,8,14,.6)' : 'rgba(40,16,4,.42)'); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = night ? 'rgba(255,150,60,.07)' : 'rgba(255,160,110,.07)'; ctx.fillRect(0, 0, W, H);
+  const hz = ctx.createLinearGradient(0, 0, 0, H); hz.addColorStop(0, 'rgba(120,90,160,.10)'); hz.addColorStop(.5, 'rgba(255,190,140,0)'); hz.addColorStop(1, 'rgba(90,50,80,.12)'); ctx.fillStyle = hz; ctx.fillRect(0, 0, W, H);
+  const rect = pts => { const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
+  return {bed: rect([P(-1, 0, .34), P(-.36, 0, .34), P(-1, .58, .96), P(-.36, .58, .96)]), desk: rect([P(.3, 0, .36), P(1, 0, .36), P(.5, .62, .8), P(1, .62, .8)]),
+    bedTag: P(-.68, .62, .66), deskTag: P(.75, .62, .58), win: [w0[0], w0[1], w0[0] + ww, w0[1] + wh]};
+}
 /* ---- La map (320 × 200), vue de loin ---- */
 const MAP_W = 320, MAP_H = 200;
 function mapScene(canvas, mood){
@@ -788,4 +968,27 @@ function mapScene(canvas, mood){
   [[214, 116, '#3a6ab8'], [198, 132, '#c8323a'], [232, 140, '#5fa04e']].forEach(([x, y, c]) => { px(ctx, x, y - 6, 2, 2, N('#f2c79a')); px(ctx, x - 1, y - 4, 4, 3, N(c)); px(ctx, x, y - 1, 1, 2, N('#3a2a1a')); px(ctx, x + 1, y - 1, 1, 2, N('#3a2a1a')); });
   if (night){ [[203, 118], [258, 112], [214, 142]].forEach(([x, y]) => { ctx.fillStyle = 'rgba(255,210,120,.22)'; ctx.beginPath(); ctx.arc(x, y, 7, 0, 7); ctx.fill(); px(ctx, x, y, 1, 2, '#ffd23f'); });
     ctx.fillStyle = 'rgba(10,10,40,.14)'; ctx.fillRect(0, 0, W, H); }
+}
+
+/* ---- Pluie (v2.14) : 4 à 10 jours de pluie par mois, tirés de la date (stables toute la journée) ---- */
+function rainDays(ym){
+  const r = seeded('pluie-' + ym), [y, m] = ym.split('-').map(Number), nd = new Date(y, m, 0).getDate(), n = 4 + Math.floor(r() * 7), pool = Array.from({length: nd}, (_, i) => i + 1), out = new Set();
+  while (out.size < n) out.add(pool.splice(Math.floor(r() * pool.length), 1)[0]);
+  return out;
+}
+function isRainy(ds){ return rainDays(ds.slice(0, 7)).has(+ds.slice(8, 10)); }
+// Animation discrète : quelques gouttes fines, ~20 images par seconde, arrêtée quand l'appli est cachée
+const RAIN = {cvs: new Set(), raf: 0, last: 0, drops: new WeakMap()};
+function rainAttach(cv, dens = 1, tint = .1){ cv.dataset.tint = tint; cv.dataset.dens = dens; RAIN.cvs.add(cv); if (!RAIN.raf) RAIN.raf = requestAnimationFrame(rainTick); }
+function rainTick(t){
+  RAIN.raf = 0; for (const cv of [...RAIN.cvs]) if (!document.contains(cv)) RAIN.cvs.delete(cv);
+  if (!RAIN.cvs.size) return;
+  RAIN.raf = requestAnimationFrame(rainTick); if (document.hidden || t - RAIN.last < 50) return; RAIN.last = t;
+  for (const cv of RAIN.cvs){ const W = cv.width, H = cv.height, ctx = cv.getContext('2d');
+    let D = RAIN.drops.get(cv); if (!D || D.W !== W || D.H !== H){ const n = Math.round(W * H / 260 * +cv.dataset.dens); D = {W, H, a: Array.from({length: n}, () => [Math.random() * W, Math.random() * H, 2.2 + Math.random() * 1.6, 2 + Math.floor(Math.random() * 3)])}; RAIN.drops.set(cv, D); }
+    ctx.clearRect(0, 0, W, H); const tint = +cv.dataset.tint; if (tint){ ctx.fillStyle = `rgba(50,60,90,${tint})`; ctx.fillRect(0, 0, W, H); }
+    ctx.fillStyle = 'rgba(200,215,245,.38)';
+    for (const d of D.a){ d[1] += d[2]; d[0] -= d[2] * .18; if (d[1] > H){ d[1] = -d[3]; d[0] = Math.random() * (W + 20); } if (d[0] < -2) d[0] += W + 4;
+      for (let k = 0; k < d[3]; k++) ctx.fillRect(Math.round(d[0] + k * .18), Math.round(d[1] - k), 1, 1); }
+  }
 }

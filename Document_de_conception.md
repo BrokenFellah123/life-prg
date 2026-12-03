@@ -161,3 +161,12 @@
 - Boussole retirée du marché ; les boussoles possédées sont remboursées 100 or chacune. Une ancienne mission en route au moment de la mise à jour revient réussie avec 1 breloque.
 - Images : 15 décors pixel art (9 nouveaux : ville, maison, taverne, arène, nuit, marché, forêt, écritoire, route ; 6 anciens : lac, grotte, bois, ruines, col, neige). Chaque mission a un décor de son thème, varié par une graine propre à la mission ; certaines forcent l'aube ou la nuit. Prochaine étape : un objet propre à chaque mission dans le décor.
 - Données : `S.mw[lundi]` et `S.mm['AAAA-MM']` = {id, offers, salt, pick, done, gold, loot, name, photo?, seen}.
+
+## v2.14 — Onglet Cabane (lofi) et pluie
+- Nouvel onglet en bas : Quêtes · Map · Fiche · **Cabane**. Le bouton « Ta cabane » de la Map est retiré ; on entre toujours par l'épingle de la cabane (« Entrer ») ou en touchant la cabane sur la Fiche.
+- La cabane remplit l'écran : intérieur en perspective (vue depuis la porte), style lofi médiéval (tons doux, lumière dorée, léger grain). Éclairage : lanterne au plafond, appliques murales à bougies, bougie du bureau. Décor : plante suspendue, rideaux, pot de fleurs, tasse fumante, herbes, livres, coussin.
+- Toucher le **lit** ouvre le panneau Sommeil, toucher le **bureau** ouvre le Journal. Bouton « Meubles » : mobilier et décorations. Un meuble pas encore posé montre une étiquette « + Lit » ou « niv 2 ».
+- Décorations du marché dans la pièce : tapis (sol devant), tableau (mur du fond), plante (coin gauche), chat (sur le tapis ou le lit). Place libre gardée pour les futurs meubles.
+- La fenêtre suit l'heure : aube, jour, crépuscule, nuit.
+- **Pluie** : 4 à 10 jours par mois, tirés de la date (même résultat toute la journée). Ces jours-là, pluie fine animée en fond de l'appli (derrière les fenêtres, ~20 images/s, coupée quand l'appli est cachée) et sur la vitre de la cabane.
+- Code : `cabin3D(canvas, mood, {items, rain})` et `isRainy(date)` dans monde.js ; `viewCabane`, `drawCab3d`, `drawRain` dans app.js. L'ancien `cabinInterior` n'est plus utilisé.
