@@ -514,7 +514,8 @@ let wardOpen = false;
 document.addEventListener('toggle', e => {
   const id = e.target.id || '';
   if (id === 'wardrobe') wardOpen = e.target.open;
-  if (id.startsWith('fold-')){ S.fold = S.fold || {}; S.fold[id.slice(5)] = e.target.open; save(); }
+  if (id.startsWith('fold-')){ S.fold = S.fold || {}; const k = id.slice(5), was = S.fold[k]; S.fold[k] = e.target.open; save();
+    if (k === 'carte' && was !== undefined && was !== e.target.open){ closePops(); render(); } }   // la carte doit être (dé)montée
 }, true);
 function wardrobeWin(){
   const o = Object.assign({}, OUTFIT0, S.outfit);
@@ -1138,7 +1139,7 @@ function viewReglages(){
      Aucune pénalité. Après ${RULES.absenceRetour} jours sans rien, l'XP du jour de reprise compte double.</div></div>
    <div class="win flat col"><div class="qt">Crédits de la carte</div><div class="muted small">Données © les contributeurs d'OpenStreetMap (licence ODbL), tuiles OpenFreeMap, affichage MapLibre. Sons : Kenney (CC0).</div></div>
    <button class="btn danger" data-act="reset">Tout effacer</button>
-   <div class="muted small center">Life RPG · prototype v2.12</div>`;
+   <div class="muted small center">Life RPG · prototype v2.12.1</div>`;
 }
 
 /* ================= v2.2 : la Map, les missions, les breloques, l'or et le marché ================= */
@@ -1274,28 +1275,29 @@ function viewMap(snap){
   }
   // Historique et collection
   const past = Object.keys(S.mis || {}).filter(d => d < t && S.mis[d].res).sort().reverse().slice(0, 7);
-  const hist = past.length ? `<div class="sec">Dernières missions</div><div class="win flat log">${past.map(d => { const X = S.mis[d], x = X.offers[X.pick];
-    return `<div><span class="d">${shortDate(d)}</span><span class="grow">${MK[x.t].name} · niv ${x.lvl}</span><span style="color:${X.res.ok ? 'var(--vit)' : 'var(--accent2)'}">${X.res.ok ? '✓ ' + X.res.loot.length : '✗'}</span></div>`; }).join('')}</div>` : '';
+  const hist = past.length ? fold('hist', 'DERNIÈRES MISSIONS', `<div class="win flat log">${past.map(d => { const X = S.mis[d], x = X.offers[X.pick];
+    return `<div><span class="d">${shortDate(d)}</span><span class="grow">${MK[x.t].name} · niv ${x.lvl}</span><span style="color:${X.res.ok ? 'var(--vit)' : 'var(--accent2)'}">${X.res.ok ? '✓ ' + X.res.loot.length : '✗'}</span></div>`; }).join('')}</div>`) : '';
   const nf = TRINKETS.filter(x => S.found[x.k]).length;
-  const coll = `<div class="sec">Collection · ${nf}/${TRINKETS.length} breloques</div><div class="win flat"><div class="coll">${TRINKETS.map(x => S.found[x.k]
-      ? `<div title="${esc(x.name)}" style="--rc:${RARE[x.r].c}">${pix(x.g, 3)}</div>` : `<div title="Inconnue">${pix(x.g, 3, true)}</div>`).join('')}</div>
-    <div class="muted small">Les silhouettes sombres restent à trouver. Il paraît qu'un coffre au trésor dort quelque part…</div></div>`;
+  const nOwn = {}; S.bag.forEach(b => nOwn[b.k] = (nOwn[b.k] || 0) + 1);   // exemplaires dans le sac (petit nombre en bas à droite, max 99)
+  const coll = fold('coll', `COLLECTION · ${nf}/${TRINKETS.length} BRELOQUES`, `<div class="win flat"><div class="coll">${TRINKETS.map(x => S.found[x.k]
+      ? `<div title="${esc(x.name)}" style="--rc:${RARE[x.r].c}">${pix(x.g, 3)}${nOwn[x.k] > 1 ? `<b class="stack">${Math.min(99, nOwn[x.k])}</b>` : ''}</div>` : `<div title="Inconnue">${pix(x.g, 3, true)}</div>`).join('')}</div>
+    <div class="muted small">Les silhouettes sombres restent à trouver. Il paraît qu'un coffre au trésor dort quelque part…</div></div>`);
   if (S.mapVilles !== undefined){ if (S.mapVilles) S.mapVue = 'villes'; delete S.mapVilles; }
   const vue = S.mapVue || 'etab';
   const pins = (S.pins || []).slice().sort((a, b) => (a.type === 'maison' ? -1 : 0) - (b.type === 'maison' ? -1 : 0) || a.name.localeCompare(b.name));
   const geoHelp = geoErr === 'refus' ? `<div class="win flat col"><div class="qt">Autoriser ta position (Safari)</div><div class="muted small">1. Dans Safari, touche « aA » à gauche de l'adresse › Réglages du site web › Position › Autoriser.<br>2. Réglages de l'iPhone › Safari › Position (tout en bas, « Réglages des sites web ») › Demander ou Autoriser.<br>3. Réglages › Confidentialité et sécurité › Service de localisation : activé, et « Sites web Safari » sur « Lorsque l'app est active ».<br>Puis recharge la page et touche « ◎ Moi ».</div></div>` : '';
   const geoLine = S.geoOn ? `<div class="row small" style="gap:8px;margin-top:6px"><span class="grow muted">Position suivie pendant que la carte est ouverte.</span><button class="btn sm ghost" data-act="geoOff">Couper</button></div>` : '';
-  const lieux = `<div class="sec">Tes établissements · ${pins.length}</div><div class="win flat">${pins.length ? pins.map(p => { const t = PT[p.type] || PT.autre;
+  const lieux = fold('lieux', `TES ÉTABLISSEMENTS · ${pins.length}`, `<div class="win flat">${pins.length ? pins.map(p => { const t = PT[p.type] || PT.autre;
       return `<div class="row shop-row">${pix(t.g, 3)}<div class="grow col"><span class="name">${esc(p.name)}</span><span class="muted small">${esc(t.name)}</span></div>
         ${p.type === 'maison' ? '<a class="btn sm pri cab-link" href="#cabane">Entrer</a>' : ''}<button class="btn sm" data-act="pinGo" data-id="${p.id}">Voir</button></div>`; }).join('')
-    : `<div class="muted small">Ta carte est vide : seulement les rues. Touche « + Lieu » sur la carte, bouge la carte sous l'épingle, puis « ✓ Valider ici ». Commence par épingler ta cabane là où tu habites : elle mène à l'intérieur de ta cabane, au marché et aux missions.</div>`}${geoLine}</div>`;
+    : `<div class="muted small">Ta carte est vide : seulement les rues. Touche « + Lieu » sur la carte, bouge la carte sous l'épingle, puis « ✓ Valider ici ». Commence par épingler ta cabane là où tu habites : elle mène à l'intérieur de ta cabane, au marché et aux missions.</div>`}${geoLine}</div>`);
   return `<div class="row"><div class="grow"><div class="ttl big">La carte</div><div class="muted small">${pinMode ? 'Bouge la carte sous l\'épingle, puis valide' : 'Tes rues, tes lieux.'}</div></div>
       <div class="col" style="align-items:flex-end;gap:2px"><span class="ttl">${orTxt(S.gold)}</span><span class="muted small">${nBag} breloque${nBag > 1 ? 's' : ''} dans le sac</span></div></div>
-    <div class="vue-tabs">${[['etab', 'Établissements'], ['villes', 'Villes'], ['decouv', 'Découvertes']].map(([k, l]) => `<button class="${vue === k ? 'on' : ''}" data-act="vue" data-v="${k}">${l}</button>`).join('')}</div>
+    ${fold('carte', 'LA CARTE', `<div class="vue-tabs">${[['etab', 'Établissements'], ['villes', 'Villes'], ['decouv', 'Découvertes']].map(([k, l]) => `<button class="${vue === k ? 'on' : ''}" data-act="vue" data-v="${k}">${l}</button>`).join('')}</div>
     <div class="map-box real"><div id="mapslot"></div>
       ${geoErr === 'refus' && !mePos ? '<div class="map-hint err">Safari bloque ta position : marche à suivre sous la carte</div>' : pinMode ? `<div class="map-hint">Fais glisser et zoome la carte : l'épingle reste au centre</div><div class="map-cross"><div class="pin ${pinMode.type === 'maison' ? 'home' : ''}"><div class="pin-ico">${pix((PT[pinMode.type] || PT.autre).g, 2.4)}</div></div><i></i></div>` : vue === 'decouv' && !(S.decA || []).length && DEC_MSG[mePos ? (decInfo === 'pos' ? '' : decInfo) : 'pos'] ? `<div class="map-hint big">${DEC_MSG[mePos ? decInfo : 'pos']}</div>` : vue !== 'decouv' && !(S.pins || []).length ? `<div class="map-hint big">${mePos ? 'Touche « + Lieu » pour épingler ta cabane' : '1. Touche « ◎ Moi » pour te trouver<br>2. Puis « + Lieu » pour ajouter un lieu'}</div>` : ''}
       <div class="map-fab">${pinMode ? `<button class="fab" data-act="pinCancel">✕ Annuler</button>${mePos ? '<button class="fab" data-act="pinMe">◎</button>' : ''}<button class="fab pri" data-act="pinOk">✓ Valider ici</button>`
-        : `<button class="fab ${mePos ? '' : 'pri'}" data-act="geo">◎ Moi</button><button class="fab pri" data-act="pinAdd">+ Lieu</button>`}</div></div>
+        : `<button class="fab ${mePos ? '' : 'pri'}" data-act="geo">◎ Moi</button><button class="fab pri" data-act="pinAdd">+ Lieu</button>`}</div></div>`)}
 <!--/tete-->
     <div class="row" style="gap:8px"><a class="btn grow cab-link" href="#cabane" style="text-align:center;text-decoration:none">Ta cabane</a><a class="btn grow" href="#marche" style="text-align:center;text-decoration:none">Le marché</a></div>
     ${geoHelp}${vue === 'decouv' ? carnet() : ''}<div class="sec" id="mis-sec">Mission du jour</div>${mis}${vue === 'decouv' ? '' : lieux}${hist}${coll}`;
@@ -1313,8 +1315,8 @@ function carnet(){
     return `<div class="row shop-row">${f.photo ? `<img class="dec-th" src="${f.photo}" alt="">` : `<div class="dec-th">${decIco(f, 3)}</div>`}<div class="grow col"><span class="name">${esc(f.name)}</span>
       <span class="muted small">${C.n} · ${f.d.split('-').reverse().slice(0, 2).join('/')} · +${f.xp || RULES.decouverte} XP ${st ? st.abbr : ''}</span></div>
       <div class="col" style="gap:4px"><button class="btn sm" data-act="decFiche" data-id="${esc(f.id)}">Fiche</button><button class="btn sm ghost" data-act="decGo" data-id="${esc(f.id)}">Voir</button></div></div>`; };
-  return `<div class="sec">Carnet d'exploration · ${(S.decF || []).length}</div><div class="win flat col">${act}
-    ${keys.map(k => `<div class="dec-ville">${k ? esc(k) : 'Terres inconnues'}</div>${G[k].sort((a, b) => b.d.localeCompare(a.d)).map(row).join('')}`).join('')}</div>`;
+  return fold('carnet', `CARNET D'EXPLORATION · ${(S.decF || []).length}`, `<div class="win flat col">${act}
+    ${keys.map(k => `<div class="dec-ville">${k ? esc(k) : 'Terres inconnues'}</div>${G[k].sort((a, b) => b.d.localeCompare(a.d)).map(row).join('')}`).join('')}</div>`);
 }
 let misBoost = true;
 const misBg = k => `<canvas class="mis-bg" width="300" height="120" data-k="${k}"></canvas>`;
@@ -1582,6 +1584,9 @@ function drawDec(){
   });
 }
 const photoOwner = id => (S.pins || []).find(x => x.id === id) || (S.decF || []).find(x => x.id === id);
+// « Voir » depuis une liste : déplie la carte si elle est pliée, remonte en haut, puis centre le lieu
+function mapGo(p){ S.fold = S.fold || {}; S.fold.carte = true;
+  setTimeout(() => { document.querySelector('.pane-scroll')?.scrollTo({top: 0}); LMAP.resize(); LMAP.easeTo({center: [p.lng, p.lat], zoom: Math.max(LMAP.getZoom(), 16)}); }, 80); }
 const closePops = () => pinMarkers.forEach(m => m.getPopup() && m.getPopup().isOpen() && m.togglePopup());
 function ensureMap(){
   if (LMAP || typeof maplibregl === 'undefined') return LMAP;
@@ -1668,7 +1673,7 @@ function geoStop(){ if (geoWatch != null){ navigator.geolocation.clearWatch(geoW
 // Hauteur de la carte calculée pour que le haut fixe ne déborde jamais (Safari ne rétrécit pas toujours la carte tout seul)
 function fitMap(){
   const box = document.querySelector('.map-box.real'), head = box && box.closest('.pane-head'); if (!head) return;
-  const room = head.parentElement.clientHeight * 0.62 - (head.scrollHeight - box.offsetHeight) - 24;
+  const room = head.parentElement.clientHeight * 0.7 - (head.scrollHeight - box.offsetHeight) - 24;
   box.style.height = Math.round(Math.max(170, Math.min(360, innerHeight * 0.46, room))) + 'px';
   if (LMAP) LMAP.resize();
 }
@@ -1803,7 +1808,7 @@ const PIN_ACTS = {
     if (mePos && (S.decA || []).length) setTimeout(decFit, 50); else if (mePos) LMAP.jumpTo({center: [mePos[1], mePos[0]], zoom: Math.max(LMAP.getZoom(), 15)});
     else if (navigator.geolocation){ S.geoOn = true; geoStart(true); toast('Recherche de ta position…'); } },
   decFiche(el){ closePops(); const id = el.dataset.id; setTimeout(() => decFiche(id), 0); },
-  decGo(el){ const f = (S.decF || []).find(x => x.id === el.dataset.id); if (f && LMAP){ S.mapVue = 'decouv'; LMAP.easeTo({center: [f.lng, f.lat], zoom: Math.max(LMAP.getZoom(), 16)}); } },
+  decGo(el){ const f = (S.decF || []).find(x => x.id === el.dataset.id); if (f && LMAP){ S.mapVue = 'decouv'; mapGo(f); } },
   photoCam(el){ closePops(); const id = el.dataset.id; setTimeout(() => photoCam(id), 0); },
   photoView(el){ closePops(); const id = el.dataset.id; setTimeout(() => photoView(id), 0); },
   pinOk(){ if (!pinMode || !LMAP) return; const c = LMAP.getCenter(), m = pinMode; pinMode = null;
@@ -1812,7 +1817,7 @@ const PIN_ACTS = {
   pinEdit(el){ closePops(); const id = el.dataset.id; setTimeout(() => pinForm(id), 0); },
   pinDel(el){ const p = (S.pins || []).find(x => x.id === el.dataset.id); if (!p) return;
     if (!sure(el, `Retirer « ${p.name} » de ta carte ?`, 'Oui, retirer')) return; closePops(); S.pins = S.pins.filter(x => x !== p); },
-  pinGo(el){ const p = (S.pins || []).find(x => x.id === el.dataset.id); if (!p || !LMAP) return; LMAP.easeTo({center: [p.lng, p.lat], zoom: Math.max(LMAP.getZoom(), 16)}); },
+  pinGo(el){ const p = (S.pins || []).find(x => x.id === el.dataset.id); if (!p || !LMAP) return; S.mapVue = p.type === 'ville' ? 'villes' : 'etab'; mapGo(p); },
 };
 
 /* ================= Rendu et routage ================= */
