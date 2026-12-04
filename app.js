@@ -1074,6 +1074,12 @@ function viewSavoir(snap, arg){
 }
 
 // Journal du bureau : enregistré pendant la frappe, sans redessiner l'écran
+// Roue des pages (Sagesse) : chaque ligne fait 36 px, la ligne du milieu est la page choisie
+const wheelSel = w => +w.dataset.base + Math.round(w.scrollTop / 36);
+document.addEventListener('scroll', e => { const w = e.target; if (!w.classList || !w.classList.contains('wheel')) return;
+  const id = w.dataset.wheel, p = wheelSel(w), n = p - +w.dataset.base, lbl = document.querySelector(`[data-lbl="${id}"]`), btn = document.querySelector(`[data-act="pagesw"][data-id="${id}"]`);
+  if (lbl) lbl.innerHTML = n > 0 ? `Page ${p} · <b style="color:var(--accent)">+${n} page${n > 1 ? 's' : ''}</b>` : 'Fais défiler la roue vers le haut jusqu\'à ta nouvelle page';
+  if (btn){ btn.disabled = !(n > 0); btn.textContent = n > 0 ? `Valider +${n}` : 'Valider'; } }, true);
 function saveJournal(el){ S.journal = S.journal || {}; const v = el.value.replace(/\s+$/, ''); if (v) S.journal[today()] = v; else delete S.journal[today()]; save(); }
 document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.in === 'journal') saveJournal(e.target); });
 let editingBook = null, editingLink = null;   // livre / lien de cours en cours de modification   // livre en cours de modification (Sagesse)
@@ -1088,11 +1094,13 @@ function viewSagesse(snap){
      <div class="row"><button class="btn sm pri grow" data-act="saveBook" data-id="${b.id}">Enregistrer</button><button class="btn sm ghost" data-act="editBook" data-id="">Annuler</button></div></div>`;
   const tools = b => `<button class="xdel" data-act="delBook" data-id="${b.id}" aria-label="Supprimer le livre">✕</button>`;
   const books = cur.map(b => { const r = readOf(b.id); if (editingBook === b.id) return `<div class="ex">${editRow(b)}</div>`;
-    return `<div class="ex has-x">${tools(b)}<div class="row" style="padding-right:30px"><span class="grow name">${esc(b.title)}</span><button class="btn sm ghost" data-act="editBook" data-id="${b.id}" >Modifier</button><span class="num muted">${r}${b.total ? '/'+b.total : ''} p.</span></div>
+    const max = b.total && b.total > r ? b.total : r + 500, nums = Array.from({length: max - r + 1}, (_, i) => `<div>${r + i}</div>`).join('');
+    return `<div class="ex has-x">${tools(b)}<div class="name bk-title">${esc(b.title)}</div>
+     <div class="row small" style="gap:8px"><span class="grow muted">Page ${r}${b.total ? ' / ' + b.total : ''}</span><button class="btn sm ghost" data-act="editBook" data-id="${b.id}">Modifier</button></div>
      ${b.total ? bar(r/b.total, 'sag') : ''}
-     <div class="row wrap"><button class="btn sm" data-act="pages" data-n="10" data-id="${b.id}">+10</button>
-     <input class="mid" type="number" inputmode="numeric" min="1" placeholder="pages" data-in="pg-${b.id}"><button class="btn sm" data-act="pagesq" data-id="${b.id}">OK</button>
-     <button class="btn sm pri" data-act="finishBook" data-id="${b.id}">Fini · +${RULES.livre}</button></div></div>`; }).join('');
+     <div class="row pg-pick"><div class="wheel-box"><div class="wheel" data-wheel="${b.id}" data-base="${r}">${nums}</div></div>
+       <div class="col grow" style="gap:6px"><span class="small pg-lbl" data-lbl="${b.id}">Fais défiler la roue vers le haut jusqu'à ta nouvelle page</span><button class="btn sm pri" data-act="pagesw" data-id="${b.id}" disabled>Valider</button></div></div>
+     <div class="row"><span class="grow"></span><button class="btn sm pri" data-act="finishBook" data-id="${b.id}">Fini · +${RULES.livre}</button></div></div>`; }).join('');
   return `${statHead('sag', snap)}
    ${fold('encours', `EN COURS · ${RULES.page} XP PAR PAGE`, `   <div class="win flat">${books || '<div class="muted small">Aucun livre en cours.</div>'}</div>
    ${todayLogs.length ? `<div class="win flat"><div class="ttl" style="font-size:9px">AUJOURD'HUI</div>${todayLogs.map(p => `<div class="row small has-x" style="padding:6px 34px 6px 0"><span class="grow">${p.n} pages · ${esc((S.books.find(b=>b.id===p.book)||{}).title||'')}</span><button class="xdel" data-act="delPages" data-id="${p.id}" aria-label="Supprimer">✕</button></div>`).join('')}</div>` : ''}`)}
@@ -1170,7 +1178,7 @@ function viewReglages(){
      Aucune pénalité. Après ${RULES.absenceRetour} jours sans rien, l'XP du jour de reprise compte double.</div></div>
    <div class="win flat col"><div class="qt">Crédits de la carte</div><div class="muted small">Données © les contributeurs d'OpenStreetMap (licence ODbL), tuiles OpenFreeMap, affichage MapLibre. Sons : Kenney (CC0).</div></div>
    <button class="btn danger" data-act="reset">Tout effacer</button>
-   <div class="muted small center">Life RPG · prototype v2.15</div>`;
+   <div class="muted small center">Life RPG · prototype v2.16</div>`;
 }
 
 /* ================= v2.2 : la Map, les missions, les breloques, l'or et le marché ================= */
@@ -2120,6 +2128,8 @@ const ACTS = {
     const n = parseInt(val(el.dataset.id ? 'pg-'+id : 'pagesq')); if (!(n > 0)) return toast('Nombre de pages ?');
     S.pages.push({id:uid(), date:today(), book:id, n}); toast(`+${n} XP Sagesse`);
   },
+  pagesw(el){ const w = document.querySelector(`.wheel[data-wheel="${el.dataset.id}"]`); if (!w) return; const n = wheelSel(w) - +w.dataset.base; if (!(n > 0)) return;
+    S.pages.push({id:uid(), date:today(), book:el.dataset.id, n}); toast(`+${n} page${n > 1 ? 's' : ''} · +${n * RULES.page} XP Sagesse`); },
   delPages(el){ const p = S.pages.find(p => p.id === el.dataset.id); if (p && sure(el, `Supprimer ces ${p.n} pages et leur XP ?`)) S.pages = S.pages.filter(x => x !== p); },
   addBook(){ const title = val('btitle'); if (!title) return toast('Titre ?'); S.books.push({id:uid(), title, total: parseInt(val('btotal')) || 0, done:null}); },
   editBook(el){ editingBook = el.dataset.id || null; },

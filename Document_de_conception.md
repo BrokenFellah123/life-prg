@@ -176,3 +176,8 @@
 - Mur du haut vu de face : fenêtre (aube, jour, crépuscule, nuit ; gouttes les jours de pluie), rideaux, deux appliques à bougies. Lit en haut à gauche avec table de chevet et bougie, bureau en haut à droite (livre ouvert, encrier, bougie, tasse, herbes) avec sa chaise, tapis rayé au centre, paillasson et lanterne près de la porte en bas.
 - La nuit, la pièce s'assombrit et les bougies éclairent ; aube et crépuscule teintent la lumière.
 - Le bandeau « Ta cabane » est un bandeau plein en haut ; la pièce commence dessous. Grand espace libre en bas pour les futurs meubles.
+
+## v2.16 — Livres en cours : titre en entier et roue des pages
+- Le titre du livre prend toute la largeur (il passe à la ligne s'il est long). Dessous : « Page 151 / 543 » et « Modifier ».
+- Les pages lues se saisissent avec une **roue** qui défile (comme un sélecteur iPhone) : elle démarre sur la page actuelle, on la fait monter jusqu'à la nouvelle page, l'étiquette affiche « Page 158 · +7 pages » et « Valider +7 » enregistre la différence. Sans nombre total de pages, la roue va jusqu'à +500.
+- Le +10 et le champ chiffré de la Sagesse sont retirés (le +10 rapide reste sur l'onglet Quêtes).
