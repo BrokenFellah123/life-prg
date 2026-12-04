@@ -898,7 +898,7 @@ function recipeWin(){
    <div class="win col" style="gap:8px"><div class="qt">Nouveau plat cuisiné pour la première fois</div>
      <input id="rname" data-in="rname" maxlength="60" placeholder="Nom du plat (ex. Lasagnes de mamie)">
      <div class="muted small">Choisis son icône :</div>
-     <div class="ico-pick">${fams.map(f => `<div class="ico-fam">${f}</div><div class="ico-grid">${PLATS.filter(p => p.f === f).map(p => `<button class="ico${recIcon === p.k ? ' on' : ''}" data-ico="${p.k}" title="${esc(p.n)}" aria-label="${esc(p.n)}">${pix(p.g, 3.2)}</button>`).join('')}</div>`).join('')}</div>
+     <div class="ico-pick">${fams.map(f => `<div class="ico-fam">${f}</div><div class="ico-grid">${PLATS.filter(p => p.f === f).map(p => `<button class="ico-b${recIcon === p.k ? ' on' : ''}" data-ico="${p.k}" title="${esc(p.n)}" aria-label="${esc(p.n)}">${pix(p.g, 3.2)}</button>`).join('')}</div>`).join('')}</div>
      <button class="btn pri" data-act="recAdd">Ajouter au livre</button></div>
    <div class="win flat">${R.length ? `<div class="rec-grid">${R.map(r => `<div class="rec has-x"><button class="xdel" data-act="recDel" data-id="${r.id}" aria-label="Retirer">✕</button>${pix((PK[r.icon] || PLATS[0]).g, 4.5)}<span class="name">${esc(r.name)}</span><span class="muted small">${shortDate(r.date)}</span></div>`).join('')}</div>`
      : '<div class="muted small">Ton livre est vide. La prochaine fois que tu cuisines un plat nouveau, ajoute-le ici.</div>'}</div>`;

@@ -481,8 +481,8 @@ html,body,button,a,input,textarea,select,.btn,.fab,.maplibregl-ctrl button{touch
 .ico-pick{max-height:230px;overflow-y:auto;-webkit-overflow-scrolling:touch;border:2px solid rgba(217,163,90,.3);padding:6px;background:rgba(0,0,0,.2)}
 .ico-fam{font-family:var(--fd);font-size:8px;color:var(--accent);margin:6px 0 4px}
 .ico-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:4px}
-.ico{display:grid;place-items:center;height:44px;background:rgba(243,228,192,.06);border:2px solid transparent;cursor:pointer;padding:0}
-.ico.on{border-color:var(--accent);background:rgba(217,163,90,.25)}
+.ico-b{display:grid;place-items:center;height:44px;background:rgba(243,228,192,.06);border:2px solid transparent;cursor:pointer;padding:0}
+.ico-b.on{border-color:var(--accent);background:rgba(217,163,90,.25)}
 .rec-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
 .rec{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:8px 4px;border:2px solid rgba(217,163,90,.25);background:rgba(0,0,0,.18)}
 .rec .name{font-size:13px;line-height:1.25;overflow-wrap:anywhere}
