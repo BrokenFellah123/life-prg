@@ -919,7 +919,7 @@ function viewCabane(snap){
   const newIt = CABANE.some(o => lvl >= o.lvl && !(S.cabane || {})[o.k]);
   const tag = (k, pos, label) => { const o = CABANE.find(x => x.k === k);
     return C[k] ? `<button class="cab-zone" data-pos="${pos}" data-act="cabOpen" data-k="${k}" aria-label="${label}"></button><button class="cab-tag" data-tag="${pos}" data-act="cabOpen" data-k="${k}">${label}</button>`
-      : lvl >= o.lvl ? `<button class="cab-tag ghost" data-tag="${pos}" data-act="cabOpen" data-k="meubles">+ ${o.name}</button>` : `<span class="cab-tag lock" data-tag="${pos}">${o.name} · niv ${o.lvl}</span>`; };
+      : lvl >= o.lvl ? `<button class="cab-tag ghost" data-tag="${pos}" data-act="cabOpen" data-k="meubles">+ ${o.name}</button>` : ''; };   // pas encore débloqué : rien n'apparaît dans la pièce
   const sheet = cabOpen === 'lit' && C.lit ? sleepWin() : cabOpen === 'bureau' && C.bureau ? journalWin() : cabOpen === 'atre' && C.atre ? recipeWin() : cabOpen === 'meubles' ? meubles : '';
   return `<div class="cab3d"><canvas id="cab3d"></canvas><canvas class="cab-rain" hidden></canvas>
     <div class="cab-hd"><div class="ttl big">Ta cabane</div><div class="small">${C.lit || C.bureau ? 'Touche un meuble' : 'Monte de niveau pour la meubler'}</div></div>
