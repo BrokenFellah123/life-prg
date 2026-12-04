@@ -865,6 +865,7 @@ function weekWin(){
 const CABANE = [   // objets déblocables, par niveau perso. Ajouter ici les prochains.
   {k:'lit', name:'Lit', lvl:1, desc:'Pour noter tes heures de sommeil chaque jour.'},
   {k:'bureau', name:'Bureau', lvl:2, desc:'Un journal libre : une page par jour, pour écrire ce que tu veux et te relire.'},
+  {k:'atre', name:'Âtre et marmite', lvl:3, desc:'Ton livre de recettes : chaque plat que tu cuisines pour la première fois s\'y ajoute, avec son icône.'},
 ];
 // Objets réellement posés : il faut l'avoir ajouté ET avoir encore le niveau (si le niveau redescend, l'objet se reverrouille)
 const cabItems = lvl => Object.fromEntries(CABANE.filter(o => (S.cabane || {})[o.k] && lvl >= o.lvl).map(o => [o.k, true]));
@@ -889,7 +890,22 @@ function journalWin(){
      <div class="muted small">Enregistré tout seul. Pas d'XP, pas d'obligation : juste pour toi.</div></div>
    ${past.length ? `<div class="win flat col">${past.map(d => `<details class="jpage"><summary><span class="d">${shortDate(d)}</span> ${esc(J[d].split('\n')[0].slice(0, 40))}${J[d].length > 40 ? '…' : ''}</summary><div class="jtext">${esc(J[d])}</div></details>`).join('')}</div>` : ''}`;
 }
-let cabOpen = null;   // panneau ouvert dans la cabane : 'lit', 'bureau', 'meubles' ou rien
+let cabOpen = null, recIcon = null;
+function recipeWin(){
+  const R = (S.recettes || []).slice().sort((a, b) => b.date.localeCompare(a.date));
+  const fams = [...new Set(PLATS.map(p => p.f))];
+  return `<div class="sec">Livre de recettes · ${R.length} plat${R.length > 1 ? 's' : ''}</div>
+   <div class="win col" style="gap:8px"><div class="qt">Nouveau plat cuisiné pour la première fois</div>
+     <input id="rname" data-in="rname" maxlength="60" placeholder="Nom du plat (ex. Lasagnes de mamie)">
+     <div class="muted small">Choisis son icône :</div>
+     <div class="ico-pick">${fams.map(f => `<div class="ico-fam">${f}</div><div class="ico-grid">${PLATS.filter(p => p.f === f).map(p => `<button class="ico${recIcon === p.k ? ' on' : ''}" data-ico="${p.k}" title="${esc(p.n)}" aria-label="${esc(p.n)}">${pix(p.g, 3.2)}</button>`).join('')}</div>`).join('')}</div>
+     <button class="btn pri" data-act="recAdd">Ajouter au livre</button></div>
+   <div class="win flat">${R.length ? `<div class="rec-grid">${R.map(r => `<div class="rec has-x"><button class="xdel" data-act="recDel" data-id="${r.id}" aria-label="Retirer">✕</button>${pix((PK[r.icon] || PLATS[0]).g, 4.5)}<span class="name">${esc(r.name)}</span><span class="muted small">${shortDate(r.date)}</span></div>`).join('')}</div>`
+     : '<div class="muted small">Ton livre est vide. La prochaine fois que tu cuisines un plat nouveau, ajoute-le ici.</div>'}</div>`;
+}
+// Choix de l'icône sans redessiner la page (le nom tapé reste)
+document.addEventListener('click', e => { const b = e.target.closest('[data-ico]'); if (!b) return; e.preventDefault(); recIcon = b.dataset.ico;
+  document.querySelectorAll('[data-ico]').forEach(x => x.classList.toggle('on', x === b)); });   // panneau ouvert dans la cabane : 'lit', 'bureau', 'meubles' ou rien
 function viewCabane(snap){
   const lvl = snap.perso, C = cabItems(lvl);
   const items = CABANE.map(o => {
@@ -904,10 +920,10 @@ function viewCabane(snap){
   const tag = (k, pos, label) => { const o = CABANE.find(x => x.k === k);
     return C[k] ? `<button class="cab-zone" data-pos="${pos}" data-act="cabOpen" data-k="${k}" aria-label="${label}"></button><button class="cab-tag" data-tag="${pos}" data-act="cabOpen" data-k="${k}">${label}</button>`
       : lvl >= o.lvl ? `<button class="cab-tag ghost" data-tag="${pos}" data-act="cabOpen" data-k="meubles">+ ${o.name}</button>` : `<span class="cab-tag lock" data-tag="${pos}">${o.name} · niv ${o.lvl}</span>`; };
-  const sheet = cabOpen === 'lit' && C.lit ? sleepWin() : cabOpen === 'bureau' && C.bureau ? journalWin() : cabOpen === 'meubles' ? meubles : '';
+  const sheet = cabOpen === 'lit' && C.lit ? sleepWin() : cabOpen === 'bureau' && C.bureau ? journalWin() : cabOpen === 'atre' && C.atre ? recipeWin() : cabOpen === 'meubles' ? meubles : '';
   return `<div class="cab3d"><canvas id="cab3d"></canvas><canvas class="cab-rain" hidden></canvas>
-    <div class="cab-hd"><div class="ttl big">Ta cabane</div><div class="small">${C.lit || C.bureau ? 'Touche le lit ou le bureau' : 'Monte de niveau pour la meubler'}</div></div>
-    ${tag('lit', 'bed', 'Sommeil')}${tag('bureau', 'desk', 'Journal')}
+    <div class="cab-hd"><div class="ttl big">Ta cabane</div><div class="small">${C.lit || C.bureau ? 'Touche un meuble' : 'Monte de niveau pour la meubler'}</div></div>
+    ${tag('lit', 'bed', 'Sommeil')}${tag('bureau', 'desk', 'Journal')}${tag('atre', 'atre', 'Recettes')}
     <button class="btn sm cab-fab" data-act="cabOpen" data-k="meubles">Meubles${newIt ? ' ★' : ''}</button>
     ${sheet ? `<div class="cab-sheet col"><button class="cab-x" data-act="cabOpen" data-k="" aria-label="Fermer">✕</button>${sheet}</div>` : ''}</div>`;
 }
@@ -1074,8 +1090,8 @@ function viewSavoir(snap, arg){
 }
 
 // Journal du bureau : enregistré pendant la frappe, sans redessiner l'écran
-// Roue des pages (Sagesse) : chaque ligne fait 36 px, la ligne du milieu est la page choisie
-const wheelSel = w => +w.dataset.base + Math.round(w.scrollTop / 36);
+// Roue des pages (Sagesse) : chaque ligne fait 26 px, la ligne du milieu est la page choisie
+const wheelSel = w => +w.dataset.base + Math.round(w.scrollTop / 26);
 document.addEventListener('scroll', e => { const w = e.target; if (!w.classList || !w.classList.contains('wheel')) return;
   const id = w.dataset.wheel, p = wheelSel(w), n = p - +w.dataset.base, lbl = document.querySelector(`[data-lbl="${id}"]`), btn = document.querySelector(`[data-act="pagesw"][data-id="${id}"]`);
   if (lbl) lbl.innerHTML = n > 0 ? `Page ${p} · <b style="color:var(--accent)">+${n} page${n > 1 ? 's' : ''}</b>` : 'Fais défiler la roue vers le haut jusqu\'à ta nouvelle page';
@@ -1178,13 +1194,99 @@ function viewReglages(){
      Aucune pénalité. Après ${RULES.absenceRetour} jours sans rien, l'XP du jour de reprise compte double.</div></div>
    <div class="win flat col"><div class="qt">Crédits de la carte</div><div class="muted small">Données © les contributeurs d'OpenStreetMap (licence ODbL), tuiles OpenFreeMap, affichage MapLibre. Sons : Kenney (CC0).</div></div>
    <button class="btn danger" data-act="reset">Tout effacer</button>
-   <div class="muted small center">Life RPG · prototype v2.16</div>`;
+   <div class="muted small center">Life RPG · prototype v2.17</div>`;
 }
 
 /* ================= v2.2 : la Map, les missions, les breloques, l'or et le marché ================= */
 // Palette commune des petits dessins (8×8) : X contour, . transparent
 const PAL = {X:'#1a1222', g:'#f2c94c', G:'#b8862e', y:'#ffe08a', s:'#d8dde6', S:'#8a93a3', r:'#c8323a', R:'#7a1a22', b:'#9a6234', B:'#5a3418',
-  w:'#f3ecd8', p:'#f0a8c8', c:'#5fc8e0', C:'#2a7a9a', o:'#e08a2a', O:'#a85a1a', n:'#5fa04e', N:'#2f6b3a', k:'#8a8a8a', K:'#4a4a4a', v:'#a87ae0', V:'#5a3a8a'};
+  w:'#f3ecd8', p:'#f0a8c8', c:'#5fc8e0', C:'#2a7a9a', o:'#e08a2a', O:'#a85a1a', n:'#5fa04e', N:'#2f6b3a', k:'#8a8a8a', K:'#4a4a4a', v:'#a87ae0', V:'#5a3a8a',
+  l:'#e0a860', L:'#a8642a', m:'#d0705a', M:'#8a3a2a', f:'#a8c0d0', F:'#5a7a8a', e:'#ffb020', h:'#ffd870', u:'#c8823a', t:'#6a3a1a', z:'#fff4d8', a:'#9ad050', j:'#e85a62'};
+// v2.17 : icônes de plats (8 × 8, palette PAL), rangées par famille
+const bowl = (L, G, H = L) => ['..w..w..', '...w..w.', 'XXXXXXXX', `X${L}${G}${L}${L}${H}${L}X`, `X${L}${L}${H}${G}${L}${L}X`, '.XwwwwX.', '..XwwX..', '........'];
+const plate = (a, b, c) => ['........', '........', a, b, c, 'XssssssX', '.XSSSSX.', '........'];
+const PLATS = [
+  // Soupes et ragoûts
+  {k:'soupe', n:'Soupe', f:'Soupes', g:bowl('o', 'n')},
+  {k:'veloute', n:'Velouté', f:'Soupes', g:bowl('g', 'z')},
+  {k:'potiron', n:'Soupe de courge', f:'Soupes', g:bowl('o', 'O', 'y')},
+  {k:'tomate', n:'Soupe de tomate', f:'Soupes', g:bowl('r', 'z')},
+  {k:'pois', n:'Soupe de pois', f:'Soupes', g:bowl('n', 'N', 'a')},
+  {k:'ragout', n:'Ragoût', f:'Soupes', g:bowl('u', 'm', 'o')},
+  {k:'curry', n:'Curry', f:'Soupes', g:bowl('e', 'm', 'g')},
+  {k:'chili', n:'Chili', f:'Soupes', g:bowl('R', 'r', 'b')},
+  {k:'ramen', n:'Bouillon de nouilles', f:'Soupes', g:['..K..K..', '..K..K..', 'XXXXXXXX', 'XuyyuezX', 'XyyuyyuX', '.XrrrrX.', '..XrrX..', '........']},
+  {k:'marmite', n:'Pot-au-feu', f:'Soupes', g:['..y..y..', '.KKKKKK.', 'KKuoumKK', 'KuouuouK', 'KKKKKKKK', '.KKKKKK.', '.oyrOyo.', '..rOOr..']},
+  // Pains et pâtes
+  {k:'pain', n:'Pain', f:'Pains', g:['........', '..XXXX..', '.XlLlLX.', 'XlllllLX', 'XllllllX', 'XLLLLLLX', '.XXXXXX.', '........']},
+  {k:'baguette', n:'Baguette', f:'Pains', g:['......XX', '.....XlX', '....XlLX', '...XlLX.', '..XlLX..', '.XlLX...', 'XlLX....', 'XXX.....']},
+  {k:'brioche', n:'Brioche', f:'Pains', g:['...XX...', '..XlLX..', '.XXLLXX.', 'XlLXXlLX', 'XLLLLLLX', 'XlLLLLlX', '.XXXXXX.', '........']},
+  {k:'croissant', n:'Croissant', f:'Pains', g:['........', '..XXXX..', '.XlLlLX.', 'XlLlLlLX', 'XLX..XLX', 'XX....XX', '........', '........']},
+  {k:'crepe', n:'Crêpe', f:'Pains', g:['........', '........', '.XXXXXX.', 'XllellLX', 'XlelLleX', '.XXXXXX.', 'XssssssX', '.XSSSSX.']},
+  {k:'gaufre', n:'Gaufre', f:'Pains', g:['........', 'XXXXXXXX', 'XlLlLlLX', 'XLlLlLlX', 'XlLlLlLX', 'XLlLlLlX', 'XXXXXXXX', '........']},
+  {k:'pates', n:'Pâtes', f:'Pains', g:plate('..yrry..', '.yyryyy.', 'yyyyyryy')},
+  {k:'spaghetti', n:'Spaghettis', f:'Pains', g:plate('...rr...', '.yrrryy.', 'yyyyyyyy')},
+  {k:'lasagne', n:'Lasagnes', f:'Pains', g:['........', 'XXXXXXXX', 'XyyyyyyX', 'XrrmrrrX', 'XyyyyyyX', 'XrmrrrmX', 'XOOOOOOX', 'XXXXXXXX']},
+  {k:'raviolis', n:'Raviolis', f:'Pains', g:plate('.yy..yy.', 'yryyyyry', '.yyryy..')},
+  {k:'pizza', n:'Pizza', f:'Pains', g:['..XXXX..', '.XLLLLX.', 'XLrhrhLX', 'XLhrmrLX', 'XLrhnhLX', 'XLhrhrLX', '.XLLLLX.', '..XXXX..']},
+  {k:'tarteS', n:'Tarte salée', f:'Pains', g:['........', '.XXXXXX.', 'XLhhhhLX', 'XhnhehhX', 'XhhmhnhX', 'XLhhhhLX', '.XLLLLX.', '..XXXX..']},
+  {k:'sandwich', n:'Sandwich', f:'Pains', g:['........', '.XXXXXX.', 'XlllllLX', 'XnnnnnnX', 'XmmhmmmX', 'XrrrrrrX', 'XLLLLLLX', '.XXXXXX.']},
+  {k:'burger', n:'Burger', f:'Pains', g:['..XXXX..', '.XlwlwX.', 'XlllllLX', 'XnnnnnnX', 'XhhhhhhX', 'XMMMMMMX', 'XLLLLLLX', '.XXXXXX.']},
+  {k:'galette', n:'Galette roulée', f:'Pains', g:['........', '.XXXXX..', 'XlllllX.', 'XnrmnrlX', 'XmnhmnlX', 'XlllllLX', '.XXXXXX.', '........']},
+  // Viandes
+  {k:'poulet', n:'Poulet rôti', f:'Viandes', g:['........', '.XXXX...', 'XoOooXX.', 'XooOooOX', 'XOooOoXw', '.XOOOX.w', 'XssssssX', '.XSSSSX.']},
+  {k:'cuisse', n:'Cuisse', f:'Viandes', g:['......Xw', '.....Xww', '..XXXXX.', '.XmmmX..', 'XmMmmMX.', 'XmmMmX..', '.XXXX...', '........']},
+  {k:'steak', n:'Steak', f:'Viandes', g:plate('.XXXXX..', 'XMmMMmX.', 'XMMmMMXn')},
+  {k:'cotelette', n:'Côtelette', f:'Viandes', g:plate('.XXXX.w.', 'XmmmmXw.', 'XmMmmmX.')},
+  {k:'brochette', n:'Brochette', f:'Viandes', g:['X.......', '.X......', '..mm....', '..mmrr..', '....nnmm', '......mm', '.......X', '........']},
+  {k:'saucisse', n:'Saucisses', f:'Viandes', g:plate('.XXXXXX.', 'XMmmmmMX', '.XXXXXX.')},
+  {k:'jambon', n:'Jambon', f:'Viandes', g:['........', '..XXXX..', '.XpppjX.', 'XpjpppjX', 'XppjppwX', '.XpppX.w', '..XXX..w', '........']},
+  {k:'boulettes', n:'Boulettes', f:'Viandes', g:plate('..MM.MM.', '.MmMMmMr', 'rrMmMrrr')},
+  {k:'gibier', n:'Gibier rôti', f:'Viandes', g:['.....X..', '....XwX.', '.XXXXwX.', 'XMmMmMX.', 'XmMmMmMX', '.XMMMMX.', 'XssssssX', '.XSSSSX.']},
+  // Poissons
+  {k:'poisson', n:'Poisson grillé', f:'Poissons', g:plate('.XXXXX.X', 'XfFfFfXX', '.XXXXX.X')},
+  {k:'saumon', n:'Saumon', f:'Poissons', g:plate('.XXXXXX.', 'XoOoOoOX', 'XzzzzzzX')},
+  {k:'sushi', n:'Sushis', f:'Poissons', g:['........', '........', '.XX..XX.', 'XowXXowX', 'XwwXXwwX', 'XKKXXKKX', '.XX..XX.', '........']},
+  {k:'crevettes', n:'Crevettes', f:'Poissons', g:['........', '..XXXX..', '.XoyoyX.', 'XoX..XoX', 'Xo....X.', 'XoX.....', '.XX.....', '........']},
+  {k:'moules', n:'Moules', f:'Poissons', g:bowl('K', 'o', 'V')},
+  {k:'friture', n:'Poisson pané', f:'Poissons', g:plate('.XXXXX..', 'XLlLlLX.', '.XXXXXyy')},
+  // Légumes et salades
+  {k:'salade', n:'Salade', f:'Légumes', g:bowl('n', 'r', 'a')},
+  {k:'legumes', n:'Légumes rôtis', f:'Légumes', g:plate('.o..r.n.', 'ooNrrnnO', 'OnnooNrr')},
+  {k:'patates', n:'Pommes de terre', f:'Légumes', g:plate('..ll.ll.', '.lLlllLl', 'lLllLllL')},
+  {k:'frites', n:'Frites', f:'Légumes', g:['.y.y.y..', '.yyyyy..', 'XyyyyyyX', 'XrrrrrrX', 'XrwrrwrX', 'XrrrrrrX', '.XrrrrX.', '..XXXX..']},
+  {k:'gratin', n:'Gratin', f:'Légumes', g:['........', 'XXXXXXXX', 'XLhLhhLX', 'XhLhLhhX', 'XhhLhLhX', 'XOOOOOOX', '.XXXXXX.', '........']},
+  {k:'riz', n:'Riz', f:'Légumes', g:bowl('w', 's', 'z')},
+  {k:'risotto', n:'Risotto', f:'Légumes', g:bowl('z', 'n', 'h')},
+  {k:'paella', n:'Riz épicé', f:'Légumes', g:['........', 'K......K', 'KXXXXXXK', 'XeroeyeX', 'XyeoreeX', 'XeeyeoeX', '.XXXXXX.', '........']},
+  {k:'champignons', n:'Champignons', f:'Légumes', g:['........', '..XXXX..', '.XbBbBX.', 'XbBbbBbX', 'XXXwwXXX', '...ww...', '...ww...', '........']},
+  {k:'epis', n:'Épi de maïs', f:'Légumes', g:['.n.....', '.nXXX...', '..XgyX..', '..XygX..', '..XgyX..', '..XygXn.', '...XXnn.', '.....n..'].map(r => r.padEnd(8, '.'))},
+  {k:'oeufs', n:'Œufs au plat', f:'Légumes', g:plate('.ww..ww.', 'wweewwee', '.ww..ww.')},
+  {k:'omelette', n:'Omelette', f:'Légumes', g:plate('.XXXXXX.', 'XyyynyyX', '.XyyyyX.')},
+  {k:'fromage', n:'Fromage', f:'Légumes', g:['........', '......X.', '....XXhX', '..XXhhhX', 'XXhhghhX', 'XhghhhgX', 'XhhhhhhX', 'XXXXXXXX']},
+  {k:'raclette', n:'Fromage fondu', f:'Légumes', g:['........', 'XXXXXXX.', 'XhhhhhhX', 'XhyhhyhX', '.XhX.Xh.', '..y...y.', 'lllXlllX', '.LL..LL.']},
+  {k:'fondue', n:'Fondue', f:'Légumes', g:['..X..X..', '...XX...', '.XXXXXX.', 'XhhyhhhX', 'XrRRRRrX', '.XRRRRX.', '..XKKX..', '.y.yy.y.']},
+  // Desserts
+  {k:'tarte', n:'Tarte aux fruits', f:'Desserts', g:['........', '.XXXXXX.', 'XLjjvjLX', 'XjvjjvjX', 'XjjvjjjX', 'XLjjjjLX', '.XLLLLX.', '..XXXX..']},
+  {k:'gateau', n:'Gâteau', f:'Desserts', g:['...r....', '..XwX...', '.XzzzzX.', 'XttttttX', 'XzzzzzzX', 'XttttttX', 'XssssssX', '.XSSSSX.']},
+  {k:'chocolat', n:'Gâteau au chocolat', f:'Desserts', g:['........', '..XXXX..', '.XttttX.', 'XtttttBX', 'XBBBBBBX', 'XttttttX', 'XssssssX', '.XSSSSX.']},
+  {k:'biscuits', n:'Biscuits', f:'Desserts', g:['........', '.XXX....', 'XlBlX...', 'XlllXXX.', '.XXXlBlX', '...XlllX', '....XXX.', '........']},
+  {k:'cremeB', n:'Crème', f:'Desserts', g:['........', '..XXXX..', '.XgGgGX.', 'XyyyyyyX', 'XyyyyyyX', '.XyyyyX.', '..XXXX..', '........']},
+  {k:'glace', n:'Glace', f:'Desserts', g:['..XXX...', '.XjjjX..', 'XjpjjjX.', 'XzzzzzX.', '.XlLlX..', '.XLlLX..', '..XlX...', '...X....']},
+  {k:'pomme', n:'Pomme au four', f:'Desserts', g:['....N...', '...N....', '.XXXXXX.', 'XrjrrrrX', 'XrrrjrrX', 'XRrrrrRX', '.XXXXXX.', '........']},
+  {k:'fruits', n:'Salade de fruits', f:'Desserts', g:bowl('o', 'j', 'n')},
+  {k:'beignets', n:'Beignets', f:'Desserts', g:['........', '.XXXXXX.', 'XlplplpX', 'XllXXllX', 'XllXXllX', 'XLlllLLX', '.XXXXXX.', '........']},
+  {k:'miel', n:'Pot de miel', f:'Desserts', g:['..XXXX..', '.XbbbbX.', '.XXXXXX.', 'XgggggGX', 'XgyggggX', 'XgggggGX', 'XGGGGGGX', '.XXXXXX.']},
+  // Boissons
+  {k:'the', n:'Infusion', f:'Boissons', g:['..w.w...', '...w....', 'XXXXXX..', 'XnnnnXX.', 'XwwwwX.X', 'XwwwwXX.', '.XXXX...', '........']},
+  {k:'chocoChaud', n:'Chocolat chaud', f:'Boissons', g:['..w.w...', '...w....', 'XXXXXX..', 'XttttXX.', 'XrrrrX.X', 'XrrrrXX.', '.XXXX...', '........']},
+  {k:'jus', n:'Jus de fruits', f:'Boissons', g:['....X...', '...X....', '.XXXXX..', '.XoooX..', '.XoyoX..', '.XoooX..', '.XoooX..', '.XXXXX..']},
+  {k:'smoothie', n:'Smoothie', f:'Boissons', g:['....X...', '...X....', '.XXXXX..', '.XjjjX..', '.XjpjX..', '.XjjjX..', '.XjjjX..', '.XXXXX..']},
+  {k:'cidre', n:'Cidre', f:'Boissons', g:['........', '.XXXX...', 'XzzzzX..', 'XggggXX.', 'XgyggX.X', 'XggggXX.', 'XggggX..', '.XXXX...']},
+  {k:'lait', n:'Lait', f:'Boissons', g:['...XX...', '..XwwX..', '.XwwwwX.', '.XwwwwX.', '.XssssX.', '.XwwwwX.', '.XwwwwX.', '.XXXXXX.']},
+];
+const PK = Object.fromEntries(PLATS.map(p => [p.k, p]));
+
 const pix = (g, k = 3, dark = false) => { let r = '';
   for (const [x, y, c, ch] of refine(g, PAL)) r += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${dark ? (ch === 'X' ? '#120c18' : '#3a2e44') : c}"/>`;
   return `<svg viewBox="0 0 ${g[0].length * 2} ${g.length * 2}" style="width:${Math.round(g[0].length*k)}px;height:${Math.round(g.length*k)}px;shape-rendering:crispEdges;vertical-align:middle;flex:none" aria-hidden="true">${r}</svg>`; };
@@ -2128,6 +2230,10 @@ const ACTS = {
     const n = parseInt(val(el.dataset.id ? 'pg-'+id : 'pagesq')); if (!(n > 0)) return toast('Nombre de pages ?');
     S.pages.push({id:uid(), date:today(), book:id, n}); toast(`+${n} XP Sagesse`);
   },
+  recAdd(){ const name = val('rname'); if (!name) return toast('Nom du plat ?'); if (!recIcon) return toast('Choisis une icône');
+    S.recettes = S.recettes || []; if (S.recettes.some(r => r.name.toLowerCase() === name.toLowerCase())) return toast('Ce plat est déjà dans ton livre');
+    S.recettes.push({id: uid(), name, icon: recIcon, date: today()}); recIcon = null; play('quete'); toast(`${name} ajouté au livre de recettes`); },
+  recDel(el){ const r = (S.recettes || []).find(x => x.id === el.dataset.id); if (!r || !sure(el, `Retirer « ${r.name} » du livre de recettes ?`, 'Oui, retirer')) return; S.recettes = S.recettes.filter(x => x !== r); },
   pagesw(el){ const w = document.querySelector(`.wheel[data-wheel="${el.dataset.id}"]`); if (!w) return; const n = wheelSel(w) - +w.dataset.base; if (!(n > 0)) return;
     S.pages.push({id:uid(), date:today(), book:el.dataset.id, n}); toast(`+${n} page${n > 1 ? 's' : ''} · +${n * RULES.page} XP Sagesse`); },
   delPages(el){ const p = S.pages.find(p => p.id === el.dataset.id); if (p && sure(el, `Supprimer ces ${p.n} pages et leur XP ?`)) S.pages = S.pages.filter(x => x !== p); },

@@ -181,3 +181,10 @@
 - Le titre du livre prend toute la largeur (il passe à la ligne s'il est long). Dessous : « Page 151 / 543 » et « Modifier ».
 - Les pages lues se saisissent avec une **roue** qui défile (comme un sélecteur iPhone) : elle démarre sur la page actuelle, on la fait monter jusqu'à la nouvelle page, l'étiquette affiche « Page 158 · +7 pages » et « Valider +7 » enregistre la différence. Sans nombre total de pages, la roue va jusqu'à +500.
 - Le +10 et le champ chiffré de la Sagesse sont retirés (le +10 rapide reste sur l'onglet Quêtes).
+
+## v2.17 — Âtre et livre de recettes (cabane niveau 3), roue des pages plus petite
+- Nouveau meuble au niveau 3 : **Âtre et marmite**, contre le mur de droite (pierres, feu, marmite fumante, tas de bois). Toucher l'âtre ouvre le **livre de recettes**.
+- On y ajoute chaque plat cuisiné pour la première fois : nom + icône à choisir parmi **71 icônes pixel art** (soupes, pains et pâtes, viandes, poissons, légumes et fromages, desserts, boissons). Le nom tapé reste quand on choisit l'icône. Un même nom ne peut pas être ajouté deux fois. Retirer un plat demande confirmation.
+- Pas d'XP pour l'instant (à décider).
+- Roue des pages : lignes de 26 px, 3 lignes visibles (62 × 82 px au lieu de 92 × 108).
+- Données : `S.recettes` = [{id, name, icon, date}] ; icônes dans `PLATS` (app.js), couleurs ajoutées à `PAL`.

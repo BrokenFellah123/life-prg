@@ -981,6 +981,8 @@ function cabinTop(canvas, mood, opts = {}){
   const L = [[30, 24, night ? .7 : .15, 44], [158, 24, night ? .7 : .15, 44]];   // appliques
   if (it.bureau) L.push([166, WT + 12, night ? .8 : .15, 46]);
   if (it.lit) L.push([76, WT + 12, night ? .5 : .1, 36]);
+  const AT = [W - SW - 34, Math.round(WT + (H - WT) * .42), 34, 40];   // âtre contre le mur de droite
+  if (it.atre) L.push([AT[0] + 12, AT[1] + 20, night ? 1.2 : .45, 60]);
   if (mood === 'jour' && !opts.rain) L.push([94, WT + 40, .15, 46]);   // soleil de la fenêtre au sol
   const lightAt = (x, y) => { let l = night ? .5 : mood === 'jour' ? .95 : .78; for (const [lx, ly, s, rad] of L){ const d = ((x - lx) ** 2 + (y - ly) ** 2) / (rad * rad); l += s * Math.exp(-d * 2); } return Math.min(1.55, l); };
   const TINT = {jour: [1, 1, 1], aube: [1.04, .9, .9], crep: [1.06, .88, .8], nuit: [.78, .74, .92]}[mood] || [1, 1, 1];
@@ -1054,6 +1056,16 @@ function cabinTop(canvas, mood, opts = {}){
     for (let k = 0; k < 2; k++) for (let j = 0; j < 9; j++) px(ctx, x + 8 + k * 2 + Math.round(Math.sin(j * .7 + k * 2)), y + 19 - j, 1, 1, `rgba(245,240,235,${.5 - j * .05})`);
     R(x + 50, y + 18, 7, 7, '#b8704a'); for (let k = 0; k < 5; k++) px(ctx, x + 51 + k, y + 16 - (k % 2), 1, 3, k % 2 ? '#6a9a50' : '#4f8a3e');   // herbes
     const cy = y + h + 8; shadow(x + 24, cy, 20, 16); R(x + 24, cy, 20, 16, '#7a4a24'); R(x + 24, cy, 20, 2, '#a8703e'); R(x + 24, cy + 14, 20, 2, '#4a2c16'); }   // chaise
+  // ---- âtre et marmite (contre le mur de droite) ----
+  if (it.atre){ const [x, y, w, h] = AT; shadow(x, y, w, h);
+    for (let yy = 0; yy < h; yy += 6) for (let xx = (yy / 6 % 2) * 4; xx < w; xx += 8) R(x + xx, y + yy, Math.min(7, w - xx), 5, ['#8a8278', '#a8a090', '#9a9288'][(xx + yy) % 3]);   // pierres
+    R(x + 6, y + 8, w - 6, h - 16, '#1a1018', .6);                                     // foyer
+    for (let i = 0; i < 3; i++) R(x + 9, y + 14 + i * 5, 16, 3, i % 2 ? '#6a3e20' : '#8a5a2b');   // bûches
+    px(ctx, x + 12, y + 16, 8, 8, '#d9472b'); px(ctx, x + 14, y + 18, 5, 5, '#f6a43a'); px(ctx, x + 15, y + 19, 2, 2, '#ffe9a8');
+    glow(x + 16, y + 20, night ? 40 : 26, night ? .5 : .3);
+    disc(ctx, x + 16, y + 20, 7, lit('#2a2a30', x + 16, y + 20)); disc(ctx, x + 16, y + 20, 5, lit('#8a6a3a', x + 16, y + 20)); px(ctx, x + 14, y + 18, 3, 2, lit('#c89a5a', x + 16, y + 20));   // marmite et ragoût
+    for (let k = 0; k < 3; k++) for (let j = 0; j < 7; j++) px(ctx, x + 13 + k * 3 + Math.round(Math.sin(j * .8 + k)), y + 12 - j, 1, 1, `rgba(245,240,235,${.5 - j * .06})`);
+    R(x - 4, y + h + 2, 14, 10, '#7a4a24'); for (let i = 0; i < 3; i++) R(x - 3, y + h + 3 + i * 3, 12, 2, i % 2 ? '#8a5630' : '#6e4220'); }   // tas de bois
   // ---- plante (si achetée) dans le coin en bas à gauche ----
   if (it.plante){ const x = 24, y = H - BW - 22, rr = seeded('monstera'); shadow(x - 7, y - 7, 15, 15); disc(ctx, x, y, 7, lit('#b8704a', x, y)); disc(ctx, x, y, 5, lit('#4a3020', x, y));
     for (let k = 0; k < 9; k++){ const a = k * .7 + rr() * .3, d = 6 + rr() * 9; disc(ctx, Math.round(x + Math.cos(a) * d), Math.round(y + Math.sin(a) * d), 4, lit(k % 2 ? '#4f8a3e' : '#5f9a48', x, y)); px(ctx, Math.round(x + Math.cos(a) * d) - 1, Math.round(y + Math.sin(a) * d) - 2, 2, 1, lit('#8ac070', x, y)); } }
@@ -1067,7 +1079,7 @@ function cabinTop(canvas, mood, opts = {}){
     R(W / 2 - 13, H - BW - 6, 26, 6, '#8a6a3a'); for (let i = 0; i < 26; i += 3) R(W / 2 - 13 + i, H - BW - 6, 1, 6, '#6a4a2a'); }
   if (opts.rain && !night){ ctx.fillStyle = 'rgba(40,50,80,.12)'; ctx.fillRect(0, 0, W, H); }
   const [bx, by, bw, bh] = BED, [dx, dy, dw, dh] = DESK;
-  return {bed: [bx - 2, by - 8, bx + bw + 16, by + bh + 6], desk: [dx - 2, dy - 2, dx + dw + 2, dy + dh + 26], bedTag: [bx + bw / 2, by + 30], deskTag: [dx + dw / 2, dy + dh + 6], win: [wx, wy, wx + ww, wy + wh]};
+  return {bed: [bx - 2, by - 8, bx + bw + 16, by + bh + 6], desk: [dx - 2, dy - 2, dx + dw + 2, dy + dh + 26], bedTag: [bx + bw / 2, by + 30], deskTag: [dx + dw / 2, dy + dh + 6], atre: [AT[0] - 6, AT[1] - 4, AT[0] + AT[2] + 2, AT[1] + AT[3] + 14], atreTag: [AT[0] + 12, AT[1] - 2], win: [wx, wy, wx + ww, wy + wh]};
 }
 /* ---- Pluie (v2.14) : 4 à 10 jours de pluie par mois, tirés de la date (stables toute la journée) ---- */
 function rainDays(ym){
